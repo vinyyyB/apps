@@ -20,6 +20,13 @@
  *   Secret        nome    CODIGOS  → códigos separados por vírgula
  *
  * App novo não precisa de nada aqui: é só usar outro nome no caminho.
+ *
+ * BANCO (opcional, Open Finance pelo Meu Pluggy):
+ *   GET /<app>/banco?desde=AAAA-MM-DD        -> transações a partir da data
+ *   GET /<app>/banco?criadasDesde=<ISO>      -> só as que chegaram depois
+ *   Secrets: PLUGGY_CLIENT_ID, PLUGGY_CLIENT_SECRET,
+ *            PLUGGY_ITEMS  (ids das conexões, separados por vírgula)
+ *            PLUGGY_CODIGO (só esse código de sincronia enxerga o banco)
  */
 
 const CORS = {
@@ -69,6 +76,116 @@ async function guardaHistorico(env, base, valorAntigo, valorNovo) {
   await env.DADOS.put(idxKey, JSON.stringify(idx));
 }
 
+const PLUGGY = 'https://api.pluggy.ai';
+
+async function chavePluggy(env) {
+  const guardada = await env.DADOS.get('_pluggy:apikey');
+  if (guardada) return guardada;
+  const r = await fetch(PLUGGY + '/auth', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ clientId: env.PLUGGY_CLIENT_ID, clientSecret: env.PLUGGY_CLIENT_SECRET })
+  });
+  if (!r.ok) throw new Error('auth ' + r.status);
+  const { apiKey } = await r.json();
+  await env.DADOS.put('_pluggy:apikey', apiKey, { expirationTtl: 90 * 60 }); // a chave vale 2h
+  return apiKey;
+}
+
+async function pluggyGet(chave, caminho) {
+  const r = await fetch(PLUGGY + caminho, { headers: { 'X-API-KEY': chave } });
+  if (!r.ok) throw new Error(caminho.split('?')[0] + ' ' + r.status);
+  return r.json();
+}
+
+/* Transforma o que a Pluggy devolve num formato simples pro app:
+ *   { id, data, tipo: cartao|estorno|pix|entrada, valor (>0), nome, parcela, vencimento }
+ * Pagamento de fatura some dos dois lados (senão contaria a fatura duas vezes). */
+const PAGA_FATURA = /pag(amento|to)?\.?\s*(de\s+)?(fatura|cart)|fatura\s+cart|cart[aã]o\s+de\s+cr[eé]dito/i;
+// Aplicação e resgate de poupança/investimento viram movimento de caixinha
+const CAIXINHA = /aplica[cç][aã]o|resgate|poupan[cç]a|rende\s*f[aá]cil|cofrinho|\bcdb\b|\blci\b|\blca\b|investimento/i;
+const ORIGEM_ENVIADO = /^(pix|ted|doc|transf\w*)\s*[-–:]?\s*(enviad[oa]|emitid[oa])?\s*[-–:]?\s*/i;
+
+function nomeDe(t, saida) {
+  const pd = t.paymentData || {};
+  const outro = saida ? pd.receiver : pd.payer;
+  const nome = (t.merchant && (t.merchant.name || t.merchant.businessName)) || (outro && outro.name) || '';
+  if (nome) return nome;
+  return String(t.description || t.descriptionRaw || 'Sem descrição')
+    .replace(ORIGEM_ENVIADO, '')
+    .replace(/^(compra\s+com\s+cart[aã]o|pix\s*-\s*recebido|recebido)\s*[-–:]?\s*/i, '')
+    .replace(/\b\d{2}\/\d{2}(\/\d{2,4})?\b/g, '')
+    .replace(/\b\d{2}:\d{2}\b/g, '')
+    .replace(/\s{2,}/g, ' ').trim() || 'Sem descrição';
+}
+
+async function buscaBanco(env, desde, criadasDesde) {
+  const chave = await chavePluggy(env);
+  const hoje = new Date().toISOString().slice(0, 10);
+  const itens = env.PLUGGY_ITEMS.split(',').map(s => s.trim()).filter(Boolean);
+  const saida = [];
+
+  for (const itemId of itens) {
+    const contas = (await pluggyGet(chave, '/accounts?itemId=' + itemId)).results || [];
+    for (const conta of contas) {
+      const cartao = conta.type === 'CREDIT';
+
+      const vencimentos = {};
+      if (cartao) {
+        try {
+          const faturas = (await pluggyGet(chave, '/bills?accountId=' + conta.id)).results || [];
+          for (const f of faturas) if (f.dueDate) vencimentos[f.id] = String(f.dueDate).slice(0, 10);
+        } catch (e) {} // sem faturas, o app usa a data da compra
+      }
+
+      let q = '/v2/transactions?accountId=' + conta.id +
+        (criadasDesde ? '&createdAtFrom=' + encodeURIComponent(criadasDesde)
+                      : '&dateFrom=' + (desde || hoje));
+      for (let pagina = 0; q && pagina < 30; pagina++) {
+        const r = await pluggyGet(chave, q);
+        for (const t of r.results || []) {
+          const data = String(t.date || '').slice(0, 10);
+          if (!data || data > hoje) continue;           // parcela futura ainda não caiu
+          const valor = Math.abs(Number(t.amount) || 0);
+          if (!valor) continue;
+          const meta = t.creditCardMetadata || {};
+          const op = String((t.paymentData && t.paymentData.operationType) || t.operationType || '');
+
+          let tipo;
+          if (cartao) {
+            const gasto = Number(t.amount) > 0;
+            if (!gasto && (/PAGAMENTO/.test(op) || /pagamento|pgto/i.test(t.description || ''))) continue;
+            tipo = gasto ? 'cartao' : 'estorno';
+          } else {
+            const sai = t.type ? t.type === 'DEBIT' : Number(t.amount) < 0;
+            const desc = t.description || '';
+            if (sai && (/PAGAMENTO_FATURA/.test(op) || PAGA_FATURA.test(desc))) continue;
+            if (CAIXINHA.test(desc)) tipo = /resgate/i.test(desc) || !sai ? 'resgatar' : 'guardar';
+            else tipo = sai ? 'pix' : 'entrada';
+          }
+
+          saida.push({
+            id: t.id,
+            data,
+            tipo,
+            valor: Math.round(valor * 100) / 100,
+            nome: nomeDe(t, tipo !== 'entrada'),
+            parcela: meta.totalInstallments > 1 ? [meta.installmentNumber || 1, meta.totalInstallments] : null,
+            vencimento: (meta.billId && vencimentos[meta.billId]) || null,
+            ...(cartao ? {
+              conta: conta.id,
+              contaNome: conta.marketingName || conta.name || 'Cartão',
+              final: String(meta.cardNumber || conta.number || '').replace(/\D/g, '').slice(-4)
+            } : {})
+          });
+        }
+        q = r.next ? '/v2/transactions' + (r.next.startsWith('?') ? r.next : '?' + r.next) : null;
+      }
+    }
+  }
+  return { transacoes: saida, em: Date.now() };
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
@@ -84,6 +201,21 @@ export default {
     const app = (partes[0] || 'padrao').toLowerCase();
     if (!/^[a-z0-9._-]{1,40}$/.test(app)) return resposta({ erro: 'nome de app invalido' }, 400);
     const base = codigo + ':' + app;
+
+    // ---- banco (Open Finance via Pluggy) ----
+    if (partes[1] === 'banco') {
+      if (req.method !== 'GET') return resposta({ erro: 'metodo nao suportado' }, 405);
+      if (!env.PLUGGY_CLIENT_ID || !env.PLUGGY_CLIENT_SECRET || !env.PLUGGY_ITEMS)
+        return resposta({ erro: 'banco nao configurado' }, 501);
+      if (env.PLUGGY_CODIGO && codigo !== env.PLUGGY_CODIGO.trim())
+        return resposta({ erro: 'banco nao liberado pra esse codigo' }, 403);
+      try {
+        const q = new URL(req.url).searchParams;
+        return resposta(await buscaBanco(env, q.get('desde'), q.get('criadasDesde')));
+      } catch (e) {
+        return resposta({ erro: 'pluggy: ' + (e.message || e) }, 502);
+      }
+    }
 
     // ---- histórico ----
     if (partes[1] === 'historico') {

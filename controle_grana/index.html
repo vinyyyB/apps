@@ -2,11 +2,10 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta id="meta-theme-color" name="theme-color" content="#1e2130">
 <title>💸 Controle de Grana</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
 
@@ -415,6 +414,148 @@
     .summary-card .label { font-size: 10px; }
     .summary-card .value { font-size: 17px; }
   }
+
+  /* ===== VISUAL DE APP DE BANCO ===== */
+  body { padding-bottom: 90px; -webkit-tap-highlight-color: transparent; }
+  .topo { background: var(--surface2); border-bottom: 1px solid var(--border); padding: 10px 12px 0; padding-top: max(10px, env(safe-area-inset-top)); position: sticky; top: 0; z-index: 100; }
+  .topo-linha { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .topo-mes { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: none; border: none; color: var(--text); font: 700 17px var(--sans); cursor: pointer; padding: 6px 4px; text-align: left; }
+  .topo-mes span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topo-mes i { font-size: 11px; color: var(--muted); }
+  .topo-acoes { display: flex; gap: 4px; }
+  .ic { width: 38px; height: 38px; border-radius: 12px; border: none; background: transparent; color: var(--text2); display: inline-flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer; text-decoration: none; flex: 0 0 auto; }
+  .ic:hover { background: var(--surface); color: var(--text); }
+  .ic.pequeno { width: 28px; height: 28px; font-size: 12px; border-radius: 8px; }
+  .topo .month-tabs { gap: 6px; padding-bottom: 10px; }
+  .topo .month-tab { border-radius: 99px; border: 1px solid var(--border); padding: 6px 14px; top: 0; font-size: 12px; }
+  .topo .month-tab.active { background: var(--accent); border-color: var(--accent); color: var(--btn-text, #fff); }
+
+  main { padding: 14px 12px 0; max-width: 1180px; margin: 0 auto; }
+  .painel { display: grid; gap: 16px; }
+  .col-a, .col-b { min-width: 0; }
+  @media (min-width: 960px) {
+    .painel { grid-template-columns: 400px 1fr; align-items: start; gap: 22px; }
+    main { padding-top: 22px; }
+  }
+
+  .hero { background: linear-gradient(140deg, var(--accent), color-mix(in srgb, var(--accent) 45%, var(--surface2))); color: var(--btn-text, #fff); border-radius: 22px; padding: 20px 20px 16px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  .hero-label { font-size: 13px; opacity: .85; }
+  .hero-valor { font-size: 34px; font-weight: 700; letter-spacing: -1px; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+  .hero-valor.neg { color: #ffd2da; }
+  .hero-sub { font-size: 12px; opacity: .8; }
+  .hero-linha { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .hero-linha > div { display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,.16); border-radius: 14px; padding: 10px; min-width: 0; }
+  .hero-linha small { display: block; font-size: 11px; opacity: .8; }
+  .hero-linha b { font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .seta.pos, .seta.neg { color: #fff !important; }
+  .seta { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.2); font-size: 12px; flex: 0 0 auto; }
+
+  .bloco-titulo { font-size: 14px; font-weight: 700; margin: 20px 2px 10px; }
+  .carrossel { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -12px; padding: 0 12px 4px; scrollbar-width: none; }
+  .carrossel::-webkit-scrollbar { display: none; }
+  @media (min-width: 960px) { .carrossel { margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; } .carrossel > * { min-width: 0; } .cartao.novo, .caixa.novo { min-height: 64px; height: auto; flex-direction: row; } .caixa.novo { min-height: 64px; } }
+
+  .cartao { scroll-snap-align: start; flex: 0 0 228px; height: 132px; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; position: relative; border: 2px solid transparent; transition: transform .15s; }
+  .cartao:active { transform: scale(.98); }
+  .cartao.ativo { border-color: var(--text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 25%, transparent); }
+  .cartao.neutro { background: var(--surface); border-color: var(--border); color: var(--text); }
+  .cartao.neutro.ativo { border-color: var(--accent); }
+  .cartao-topo { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; }
+  .cartao-edit { background: rgba(0,0,0,.12); border: none; color: inherit; width: 28px; height: 28px; border-radius: 9px; cursor: pointer; font-size: 11px; }
+  .cartao-valor { font-size: 22px; font-weight: 700; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+  .cartao-rodape { display: flex; justify-content: space-between; font-size: 11px; opacity: .85; font-variant-numeric: tabular-nums; }
+  .cartao.novo, .caixa.novo { background: transparent; border: 2px dashed var(--border); color: var(--muted); align-items: center; justify-content: center; gap: 6px; font: 600 12px var(--sans); flex-basis: 96px; }
+
+  .caixa { scroll-snap-align: start; flex: 0 0 150px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 12px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+  .caixa.novo { min-height: 104px; }
+  .caixa-ic { width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 14px; margin-bottom: 4px; }
+  .caixa-nome { font-size: 12px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .caixa-valor { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .caixa-meta { font-size: 10px; color: var(--muted); }
+  .barra { height: 6px; background: var(--surface2); border-radius: 99px; overflow: hidden; }
+  .barra > div { height: 100%; border-radius: 99px; }
+
+  .cartao-branco { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; }
+  .cats { padding: 6px 14px 10px; }
+  .cat-linha { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 8px 0; }
+  .cat-linha .barra { grid-column: 1 / -1; height: 5px; }
+  .cat-nome { font-size: 13px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .cat-valor { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ponto { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
+
+  .segmento { display: flex; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 4px; gap: 4px; margin-bottom: 10px; }
+  .segmento button { flex: 1; border: none; background: transparent; color: var(--text2); padding: 9px 6px; border-radius: 10px; font: 600 13px var(--sans); cursor: pointer; }
+  .segmento button.on { background: var(--accent); color: var(--btn-text, #fff); }
+  .filtro { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--accent); color: var(--accent); background: transparent; border-radius: 99px; padding: 5px 12px; font: 600 12px var(--sans); margin-bottom: 10px; cursor: pointer; }
+
+  .trio { display: flex; border-bottom: 1px solid var(--border); }
+  .trio > div { flex: 1; padding: 12px 14px; min-width: 0; }
+  .trio > div + div { border-left: 1px solid var(--border); }
+  .trio span { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .trio b { font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .trio b.warn { color: var(--warn); }
+  .pos { color: var(--ok) !important; }
+
+  .lista .linha { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--border); cursor: pointer; }
+  .lista .linha:last-child { border-bottom: none; }
+  .lista .linha:hover { background: rgba(255,255,255,.025); }
+  .linha.mini { padding: 9px 4px; gap: 8px; cursor: default; }
+  .linha-ic { width: 40px; height: 40px; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; flex: 0 0 auto; }
+  .linha-txt { flex: 1; min-width: 0; }
+  .linha-nome { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .linha-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .linha-val { text-align: right; flex: 0 0 auto; }
+  .linha-val .v { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .linha-val .s { font-size: 11px; color: var(--muted); display: flex; gap: 6px; justify-content: flex-end; align-items: center; margin-top: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .marca-banco { font-size: 9px; color: var(--muted); margin-left: 4px; }
+  .chip { font-size: 10px; font-weight: 600; padding: 1px 7px; border-radius: 99px; }
+  .chip.ok { background: rgba(0,212,170,.13); color: var(--ok); }
+  .chip.roxo { background: rgba(124,92,252,.15); color: var(--accent); }
+  .chip.ruim { background: rgba(255,77,106,.13); color: var(--danger); }
+  .lista-vazia { padding: 26px; text-align: center; color: var(--muted); font-size: 13px; }
+
+  .historico { margin-top: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; }
+  .historico summary { padding: 14px; font-weight: 600; font-size: 13px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
+  .historico summary::after { content: '\f078'; font-family: 'Font Awesome 6 Free'; font-weight: 900; font-size: 11px; color: var(--muted); }
+  .historico[open] summary { border-bottom: 1px solid var(--border); }
+  .btn-apagar-mes { display: block; margin: 18px auto 0; background: none; border: none; color: var(--muted); font: 12px var(--sans); cursor: pointer; padding: 8px; }
+  .btn-apagar-mes:hover { color: var(--danger); }
+
+  .fab { position: fixed; right: 18px; bottom: max(18px, env(safe-area-inset-bottom)); width: 58px; height: 58px; border-radius: 50%; border: none; background: var(--accent); color: var(--btn-text, #fff); font-size: 22px; box-shadow: 0 8px 24px rgba(0,0,0,.35); cursor: pointer; z-index: 150; }
+
+  .vazio-grande { display: flex; flex-direction: column; align-items: center; gap: 18px; margin-top: 90px; color: var(--muted); font-size: 40px; }
+
+  .gaveta-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 16px 4px; }
+  .gaveta-acoes button { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px; color: var(--text); font: 600 12px var(--sans); cursor: pointer; }
+  .gaveta-acoes i { color: var(--accent); font-size: 15px; }
+
+  .novo-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .novo-grade button { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 16px; padding: 16px 14px; color: var(--text); font: 600 13px var(--sans); cursor: pointer; text-align: left; }
+  .novo-grade i { font-size: 18px; color: var(--accent); }
+  .cores { display: flex; gap: 10px; flex-wrap: wrap; }
+  .bolinha { width: 32px; height: 32px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
+  .bolinha.on { border-color: var(--text); }
+  .caixa-cabeca { display: flex; gap: 8px; align-items: center; }
+  .caixa-cabeca select { font-weight: 700; }
+  .caixa-saldo { font-size: 30px; font-weight: 700; letter-spacing: -1px; margin: 14px 0; font-variant-numeric: tabular-nums; }
+  .form-control.grande { font-size: 20px; padding: 12px 14px; }
+
+  .modal .so-edicao { display: none; }
+  .modal-overlay.editando .so-edicao { display: inline-flex; }
+  .modal-overlay.editando div.so-edicao { display: block; }
+  .modal-actions { align-items: center; flex-wrap: wrap; }
+
+  /* modais viram folha de baixo no celular */
+  @media (max-width: 640px) {
+    .modal-overlay { align-items: flex-end !important; padding: 0 !important; }
+    .modal { width: 100% !important; max-width: none !important; border-radius: 22px 22px 0 0 !important; max-height: 92vh; overflow-y: auto; padding: 20px 18px max(20px, env(safe-area-inset-bottom)) !important; animation: sobe .2s ease; }
+    .modal::before { content: ''; display: block; width: 40px; height: 4px; border-radius: 4px; background: var(--border); margin: -8px auto 14px; }
+    .form-row.three { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .form-control { font-size: 16px; }
+    .modal-actions .btn { padding: 11px 16px; }
+  }
+  @keyframes sobe { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+  @media (min-width: 768px) { body { zoom: 1; } }
 </style>
 </head>
 <body>
@@ -422,8 +563,16 @@
 <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
 <aside class="sidebar-drawer" id="sidebar-drawer">
   <div class="sidebar-header">
-    <h4><i class="fa-solid fa-folder-open"></i> Gerenciar Meses</h4>
+    <h4><i class="fa-solid fa-wallet"></i> Grana</h4>
     <button class="btn btn-ghost" onclick="closeSidebar()"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  <div class="gaveta-acoes">
+    <button onclick="closeSidebar(); openModal('modal-month')"><i class="fa-solid fa-calendar-plus"></i>Novo mês</button>
+    <button onclick="closeSidebar(); openCatModal()"><i class="fa-solid fa-tags"></i>Categorias</button>
+    <button onclick="closeSidebar(); openCartaoModal()"><i class="fa-regular fa-credit-card"></i>Novo cartão</button>
+    <button onclick="closeSidebar(); openSettingsModal()"><i class="fa-solid fa-gear"></i>Ajustes e banco</button>
+    <button onclick="closeSidebar(); importData()"><i class="fa-solid fa-file-import"></i>Importar</button>
+    <button onclick="closeSidebar(); exportData()"><i class="fa-solid fa-file-export"></i>Exportar</button>
   </div>
   <div class="sidebar-section-title">Ativos</div>
   <div class="month-list" id="active-months-drawer"></div>
@@ -434,36 +583,125 @@
 
 <datalist id="cat-list"></datalist>
 
-<header>
-  <div class="header-top">
-    <div class="logo">
-      <button class="btn btn-ghost" onclick="openSidebar()" style="padding: 4px 8px; margin-right: 4px;" title="Gerenciar Meses">
-        <i class="fa-solid fa-bars"></i>
-      </button>
-      <i class="fa-solid fa-money-bill-wave"></i> <span>Controle de Grana</span>
-    </div>
-    <a href="../" class="btn btn-ghost" title="Voltar pros apps" style="text-decoration:none">
-      <i class="fa-solid fa-arrow-left"></i> Apps
-    </a>
-    
-    <div class="header-actions">
-      <button class="btn btn-ghost" onclick="openSettingsModal()" title="Temas e Cores"><i class="fa-solid fa-palette"></i> Temas</button>
-      <button class="btn btn-ghost" onclick="openCatModal()" title="Gerenciar Categorias"><i class="fa-solid fa-tags"></i> Categorias</button>
-      <button class="btn btn-ghost" onclick="importData()" title="Importar backup JSON"><i class="fa-solid fa-file-import"></i> Importar</button>
-      <button class="btn btn-ghost" onclick="exportData()" title="Exportar backup JSON"><i class="fa-solid fa-file-export"></i> Exportar</button>
-      <input type="file" id="import-file" accept=".json" style="display:none" onchange="handleImport(event)">
-      <button class="btn btn-primary" onclick="openModal('modal-month')"><i class="fa-solid fa-plus"></i> Novo mês</button>
+<header class="topo">
+  <div class="topo-linha">
+    <button class="ic" onclick="openSidebar()" title="Meses e opções"><i class="fa-solid fa-bars"></i></button>
+    <button class="topo-mes" onclick="openSidebar()"><span id="topo-mes-nome">Grana</span><i class="fa-solid fa-chevron-down"></i></button>
+    <div class="topo-acoes">
+      <a href="../" class="ic" title="Voltar pros apps"><i class="fa-solid fa-house"></i></a>
+      <button class="ic" onclick="openSettingsModal()" title="Ajustes"><i class="fa-solid fa-gear"></i></button>
     </div>
   </div>
-  
   <div class="month-tabs" id="month-tabs"></div>
+  <input type="file" id="import-file" accept=".json" style="display:none" onchange="handleImport(event)">
 </header>
 
 <main id="main-content"></main>
+<button class="fab" onclick="openNovo()" title="Adicionar"><i class="fa-solid fa-plus"></i></button>
+
+<div class="modal-overlay" id="modal-novo">
+  <div class="modal" style="max-width:420px">
+    <h3><i class="fa-solid fa-plus"></i> Adicionar</h3>
+    <div class="novo-grade">
+      <button onclick="novo('cartao')"><i class="fa-regular fa-credit-card"></i>Gasto no cartão</button>
+      <button onclick="novo('pix')"><i class="fa-solid fa-mobile-screen"></i>Pix ou débito</button>
+      <button onclick="novo('entrada')"><i class="fa-solid fa-arrow-down"></i>Entrada</button>
+      <button onclick="novo('estorno')"><i class="fa-solid fa-rotate-left"></i>Estorno</button>
+      <button onclick="novo('caixinha')"><i class="fa-solid fa-piggy-bank"></i>Caixinha</button>
+    </div>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal('modal-novo')">Fechar</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-cartao">
+  <div class="modal" style="max-width:420px">
+    <h3><i class="fa-regular fa-credit-card"></i> <span id="modal-cartao-title">Novo cartão</span></h3>
+    <div class="form-group">
+      <label class="form-label">Nome</label>
+      <input class="form-control" id="car-nome" type="text" placeholder="ex: Ourocard Visa">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Final</label>
+        <input class="form-control" id="car-final" type="text" inputmode="numeric" maxlength="4" placeholder="1234">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Dia que fecha</label>
+        <input class="form-control" id="car-fecha" type="number" min="1" max="31" placeholder="do mês">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Cor</label>
+      <div class="cores" id="car-cores"></div>
+      <input type="hidden" id="car-cor">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-danger" id="car-apagar" onclick="deleteCartao()" title="Apagar"><i class="fa-solid fa-trash"></i></button>
+      <span style="flex:1"></span>
+      <button class="btn btn-ghost" onclick="closeModal('modal-cartao')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveCartao()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-caixa">
+  <div class="modal" style="max-width:440px">
+    <div class="caixa-cabeca">
+      <select class="form-control" id="cx-escolha" onchange="trocaCaixinha(this.value)"></select>
+      <button class="ic" onclick="openCaixinhaEdit(caixinhaAberta)" title="Editar"><i class="fa-solid fa-pen"></i></button>
+    </div>
+    <div class="caixa-saldo" id="cx-saldo"></div>
+    <div class="form-group">
+      <input class="form-control money-input-mask grande" type="text" inputmode="numeric" id="cx-valor" placeholder="0,00">
+    </div>
+    <div class="form-row">
+      <button class="btn btn-ghost" onclick="movCaixinha(-1)"><i class="fa-solid fa-arrow-up"></i> Resgatar</button>
+      <button class="btn btn-primary" onclick="movCaixinha(1)"><i class="fa-solid fa-arrow-down"></i> Guardar</button>
+    </div>
+    <div class="lista" id="cx-movs" style="margin-top:14px"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="openCaixinhaEdit()"><i class="fa-solid fa-plus"></i> Nova</button>
+      <span style="flex:1"></span>
+      <button class="btn btn-ghost" onclick="closeModal('modal-caixa')">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-caixa-edit">
+  <div class="modal" style="max-width:420px">
+    <h3><i class="fa-solid fa-piggy-bank"></i> <span id="modal-caixa-edit-title">Nova caixinha</span></h3>
+    <div class="form-row two-uneven">
+      <div class="form-group">
+        <label class="form-label">Nome</label>
+        <input class="form-control" id="cx-nome" type="text" placeholder="ex: Viagem, Reserva">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Cor</label>
+        <input class="form-control" id="cx-cor" type="color" value="#00d4aa">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Meta (R$)</label>
+        <input class="form-control money-input-mask" type="text" inputmode="numeric" id="cx-meta" placeholder="opcional">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Já tem (R$)</label>
+        <input class="form-control money-input-mask" type="text" inputmode="numeric" id="cx-inicial" placeholder="0,00">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-danger" id="cx-apagar" onclick="deleteCaixinha()" title="Apagar"><i class="fa-solid fa-trash"></i></button>
+      <span style="flex:1"></span>
+      <button class="btn btn-ghost" onclick="closeModal('modal-caixa-edit')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveCaixinhaEdit()">Salvar</button>
+    </div>
+  </div>
+</div>
 
 <div class="modal-overlay" id="modal-settings">
   <div class="modal">
-    <h3><i class="fa-solid fa-palette"></i> Cores e Tema</h3>
+    <h3><i class="fa-solid fa-gear"></i> Ajustes</h3>
     
     <div class="form-group">
       <label class="form-label">Tema Rápido</label>
@@ -492,6 +730,21 @@
         <label class="form-label">Botões / Destaques</label>
         <input class="form-control" type="color" id="color-accent" onchange="updateCustomTheme()">
       </div>
+    </div>
+
+    <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);">
+      <label class="form-label" style="display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:pointer;">
+        <span><i class="fa-solid fa-building-columns" style="margin-right:6px"></i>Puxar do banco</span>
+        <input type="checkbox" id="banco-ativo" onchange="ligaBanco(this.checked)">
+      </label>
+      <div class="form-row two-uneven" style="align-items:end">
+        <div class="form-group" style="margin-bottom:0">
+          <label class="form-label">A partir de</label>
+          <input class="form-control" type="date" id="banco-desde" onchange="mudaDesdeBanco(this.value)">
+        </div>
+        <button class="btn btn-ghost" onclick="rodaBanco(true)" title="Buscar agora" style="justify-content:center"><i class="fa-solid fa-rotate"></i></button>
+      </div>
+      <div id="banco-status" style="font-size:12px; margin-top:8px"></div>
     </div>
 
     <div class="modal-actions">
@@ -577,6 +830,10 @@
       </div>
     </div>
     
+    <div class="form-group" id="grp-exp-cartao">
+      <label class="form-label">Cartão</label>
+      <select class="form-control" id="exp-cartao"></select>
+    </div>
     <div class="form-row" style="margin-bottom: 14px;">
       <div class="form-group" style="margin-bottom: 0;">
         <label class="form-label" style="display:flex; gap:6px; cursor:pointer; align-items:center;">
@@ -615,7 +872,11 @@
       <label class="form-label">Observação</label>
       <input class="form-control" id="exp-obs" type="text" placeholder="opcional">
     </div>
+    <div id="exp-status" class="so-edicao" style="margin-bottom:6px"></div>
     <div class="modal-actions">
+      <button class="btn btn-danger so-edicao" onclick="apagaDaEdicao('expense')" title="Excluir"><i class="fa-solid fa-trash"></i></button>
+      <button class="btn btn-ghost so-edicao" onclick="somaDaEdicao('expense')"><i class="fa-solid fa-plus"></i> Somar</button>
+      <span style="flex:1"></span>
       <button class="btn btn-ghost" onclick="closeExpenseModal()">Cancelar</button>
       <button class="btn btn-primary" onclick="saveExpense()">Salvar</button>
     </div>
@@ -625,8 +886,7 @@
 <div class="modal-overlay" id="modal-refund">
   <div class="modal" style="max-width: 420px;">
     <h3 id="modal-refund-title"><i class="fa-solid fa-rotate-left"></i> Estorno na Fatura</h3>
-    <p style="margin-bottom: 16px; color: var(--text2); font-size: 13px;">O valor é descontado do total da fatura deste mês. Se for estorno de compra parcelada, coloca o valor integral que o banco devolveu.</p>
-    <div class="form-row">
+        <div class="form-row">
       <div class="form-group">
         <label class="form-label">Descrição</label>
         <input class="form-control" id="ref-name" type="text" placeholder="ex: Estorno Amazon">
@@ -645,6 +905,8 @@
       <input class="form-control" id="ref-obs" type="text" placeholder="opcional">
     </div>
     <div class="modal-actions">
+      <button class="btn btn-danger so-edicao" onclick="apagaDaEdicao('refund')" title="Excluir"><i class="fa-solid fa-trash"></i></button>
+      <span style="flex:1"></span>
       <button class="btn btn-ghost" onclick="closeRefundModal()">Cancelar</button>
       <button class="btn btn-primary" onclick="saveRefund()">Salvar</button>
     </div>
@@ -679,6 +941,9 @@
       </label>
     </div>
     <div class="modal-actions">
+      <button class="btn btn-danger so-edicao" onclick="apagaDaEdicao('pix')" title="Excluir"><i class="fa-solid fa-trash"></i></button>
+      <button class="btn btn-ghost so-edicao" onclick="somaDaEdicao('pix')"><i class="fa-solid fa-plus"></i> Somar</button>
+      <span style="flex:1"></span>
       <button class="btn btn-ghost" onclick="closePixModal()">Cancelar</button>
       <button class="btn btn-primary" onclick="savePix()">Salvar</button>
     </div>
@@ -701,6 +966,8 @@
       <input class="form-control" id="inc-obs" type="text" placeholder="opcional">
     </div>
     <div class="modal-actions">
+      <button class="btn btn-danger so-edicao" onclick="apagaDaEdicao('income')" title="Excluir"><i class="fa-solid fa-trash"></i></button>
+      <span style="flex:1"></span>
       <button class="btn btn-ghost" onclick="closeIncomeModal()">Cancelar</button>
       <button class="btn btn-primary" onclick="saveIncome()">Salvar</button>
     </div>
@@ -854,7 +1121,7 @@ var _sinal=null,_t=null;
 function sinal(tipo,msg){
   if(!_sinal){
     _sinal=document.createElement('div');
-    _sinal.style.cssText='position:fixed;left:12px;bottom:14px;z-index:9999;font:12px -apple-system,sans-serif;'+
+    _sinal.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:max(12px, env(safe-area-inset-top));z-index:9999;font:12px -apple-system,sans-serif;'+
       'padding:7px 12px;border-radius:99px;opacity:0;transition:opacity .2s;background:rgba(0,0,0,.75);'+
       'color:#fff;pointer-events:none';
     document.body.appendChild(_sinal);
@@ -967,6 +1234,7 @@ function openSettingsModal() {
   document.getElementById('color-accent').value = data.customTheme.accent;
   
   toggleCustomOptions(data.theme);
+  renderBancoAjustes();
   openModal('modal-settings');
 }
 
@@ -1039,7 +1307,7 @@ function getStatusHtml(exp) {
   const e = Number(exp.estimated || 0), f = Number(exp.future || 0), a = Number(exp.actual || 0);
   const currentVal = Math.max(a, f);
   
-  if (e === 0 && currentVal === 0) return `<span class="badge none">—</span>`;
+  if (e === 0) return '';
   if (currentVal > e) return `<span class="badge above"><i class="fa-solid fa-triangle-exclamation"></i> Acima do limite</span>`;
   if (e > currentVal) {
     if (exp.statusChoice === 'next') return `<span class="badge next" style="cursor:pointer" onclick="resetStatus('${exp.id}')" title="Clique para alterar">Fica pro mês que vem</span>`;
@@ -1056,13 +1324,13 @@ function getStatusHtml(exp) {
 function updateExpenseStatus(id, value) {
   const month = data.months.find(m => m.id === currentMonth);
   const exp = month.expenses.find(e => e.id === id);
-  if (exp) { exp.statusChoice = value; save(); renderAll(); }
+  if (exp) { exp.statusChoice = value; save(); renderAll(); const st = document.getElementById('exp-status'); if (st && editingExpenseId === id) st.innerHTML = getStatusHtml(exp); }
 }
 
 function resetStatus(id) {
   const month = data.months.find(m => m.id === currentMonth);
   const exp = month.expenses.find(e => e.id === id);
-  if (exp) { exp.statusChoice = null; save(); renderAll(); }
+  if (exp) { exp.statusChoice = null; save(); renderAll(); const st = document.getElementById('exp-status'); if (st && editingExpenseId === id) st.innerHTML = getStatusHtml(exp); }
 }
 
 function setSort(col) {
@@ -1353,7 +1621,7 @@ let quickAddState = { type: null, id: null };
 
 function openQuickAdd(type, id, name) {
   quickAddState = { type, id };
-  document.getElementById('quick-add-desc').innerHTML = `Somar novo valor em <strong>${name}</strong>:`;
+  document.getElementById('quick-add-desc').innerHTML = `Somar novo valor em <strong>${h(name)}</strong>:`;
   document.getElementById('quick-add-value').value = '';
   openModal('modal-quick-add');
   setTimeout(() => document.getElementById('quick-add-value').focus(), 100); 
@@ -1411,274 +1679,397 @@ function editClosingDay(monthId) {
   }
 }
 
+// ===== TELA PRINCIPAL (cara de app de banco) =====
+let abaLista = 'cartao';
+let cartaoFiltro = null;   // null = todos
+
+function h(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function fmtCurto(v) {
+  return 'R$ ' + (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function cartoes() { return data.cartoes || (data.cartoes = []); }
+function caixinhas() { return data.caixinhas || (data.caixinhas = []); }
+function getCartao(id) { return cartoes().find(c => c.id === id) || null; }
+function saldoCaixinha(c) { return (Number(c.inicial) || 0) + (c.movs || []).reduce((s, m) => s + (Number(m.valor) || 0), 0); }
+function guardadoNoMes(month) {
+  let t = 0;
+  caixinhas().forEach(c => (c.movs || []).forEach(m => { if (m.mesId === month.id) t += Number(m.valor) || 0; }));
+  return t;
+}
+
+const CORES_CARTAO = ['#f5c400', '#7c5cfc', '#e8455f', '#1f9e7a', '#2f6fdb', '#2b2f3a', '#ff7a1a'];
+
+function diasParaFechar(month, dia) {
+  const f = fechamentoDe(month, dia);
+  if (!f) return null;
+  const now = new Date();
+  const hoje = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.ceil((f.fecha - hoje) / 864e5);
+}
+function textoFechamento(month, dia) {
+  const d = diasParaFechar(month, dia);
+  const n = dia || month.closingDay || 29;
+  if (d === null) return 'Fecha dia ' + n;
+  if (d > 0) return 'Fecha em ' + d + (d > 1 ? ' dias' : ' dia');
+  if (d === 0) return 'Fecha hoje';
+  return 'Fechada';
+}
+
+function corTexto(hex) {
+  const m = String(hex || '').replace('#', '');
+  if (m.length < 6) return '#fff';
+  const r = parseInt(m.slice(0, 2), 16), g = parseInt(m.slice(2, 4), 16), b = parseInt(m.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#14161c' : '#fff';
+}
+
+function iconeLinha(nome, cor) {
+  const letra = (String(nome || '?').trim()[0] || '?').toUpperCase();
+  return `<div class="linha-ic" style="background:${cor}22;color:${cor}">${h(letra)}</div>`;
+}
+
 function renderAll() {
   renderTabs();
   renderSidebarDrawer();
   populateCategorySelects();
   const main = document.getElementById('main-content');
+  const nomeTopo = document.getElementById('topo-mes-nome');
 
   if (!data.months.length) {
-    main.innerHTML = `<div class="empty" style="margin-top:80px"><div class="icon"><i class="fa-regular fa-calendar"></i></div><p>Nenhum mês cadastrado ainda.<br>Clica em <strong>Novo mês</strong> pra começar.</p></div>`;
+    if (nomeTopo) nomeTopo.textContent = 'Grana';
+    main.innerHTML = `<div class="vazio-grande"><i class="fa-regular fa-calendar"></i><button class="btn btn-primary" onclick="openModal('modal-month')"><i class="fa-solid fa-plus"></i> Novo mês</button></div>`;
     return;
   }
 
   const month = data.months.find(m => m.id === currentMonth);
   if (!month) { currentMonth = data.months[0].id; renderAll(); return; }
-  if(!month.pix) month.pix = [];
+  if (!month.pix) month.pix = [];
+  if (nomeTopo) nomeTopo.textContent = month.name;
+  if (cartaoFiltro && cartaoFiltro !== '_sem' && !getCartao(cartaoFiltro)) cartaoFiltro = null;
 
-  const totalEstimated = month.expenses.reduce((s,e) => s + (Number(e.estimated)||0), 0);
-  const totalFuture    = month.expenses.reduce((s,e) => s + (Number(e.future)||0), 0);
-  const totalActual    = month.expenses.reduce((s,e) => s + (Number(e.actual)||0), 0);
-  const totalPix       = month.pix.reduce((s,p) => s + (Number(p.value)||0), 0);
-  const totalIncome    = month.income.reduce((s,i) => s + (Number(i.value)||0), 0);
-  
-  const sobraEstimada = totalIncome - totalEstimated - totalPix;
-  const sobraAtual    = totalIncome - totalFuture - totalPix;
+  const num = v => Number(v) || 0;
+  const totalEstimated = month.expenses.reduce((s, e) => s + num(e.estimated), 0);
+  const totalFuture = month.expenses.reduce((s, e) => s + num(e.future), 0);
+  const totalPix = month.pix.reduce((s, p) => s + num(p.value), 0);
+  const totalIncome = month.income.reduce((s, i) => s + num(i.value), 0);
+  const guardado = guardadoNoMes(month);
+  const sobraEstimada = totalIncome - totalEstimated - totalPix - guardado;
+  const sobraAtual = totalIncome - totalFuture - totalPix - guardado;
+  const saidas = totalFuture + totalPix + Math.max(guardado, 0);
 
-  const closingDay = month.closingDay || 29;
-  let invoiceStatusHtml = '';
-
-  const lowerName = (month.name || '').toLowerCase();
-  const monthIdx = MONTH_NAMES_PT.findIndex(mn => lowerName.includes(mn));
-  const yearMatch = lowerName.match(/(\d{4}|\d{2})\s*$/);
-
-  const badgeStyle = "cursor:pointer; margin-bottom: 16px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; transition: 0.2s;";
-  const hoverEffect = "onmouseover=\"this.style.opacity=0.8\" onmouseout=\"this.style.opacity=1\" title=\"Clique para alterar o dia\"";
-
-  if (monthIdx > -1 && yearMatch) {
-    let year = parseInt(yearMatch[1]);
-    if (year < 100) year += 2000;
-
-    const now = new Date(); 
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const closingDate = new Date(year, monthIdx, closingDay);
-    
-    const diffTime = closingDate.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 3600 * 24));
-
-    if (diffDays > 0) {
-      invoiceStatusHtml = `<div onclick="editClosingDay('${month.id}')" style="${badgeStyle} background: rgba(0,212,170,.1); border: 1px solid var(--ok); color: var(--ok);" ${hoverEffect}>
-        <i class="fa-solid fa-lock-open"></i> Fatura Aberta (Fecha em ${diffDays} dia${diffDays > 1 ? 's' : ''}) · Dia ${closingDay} <i class="fa-solid fa-pen" style="font-size:10px; margin-left:2px; opacity:0.7"></i>
-      </div>`;
-    } else if (diffDays === 0) {
-      invoiceStatusHtml = `<div onclick="editClosingDay('${month.id}')" style="${badgeStyle} background: rgba(255,181,71,.1); border: 1px solid var(--warn); color: var(--warn);" ${hoverEffect}>
-        <i class="fa-solid fa-clock"></i> Fatura fecha HOJE! · Dia ${closingDay} <i class="fa-solid fa-pen" style="font-size:10px; margin-left:2px; opacity:0.7"></i>
-      </div>`;
-    } else {
-      invoiceStatusHtml = `<div onclick="editClosingDay('${month.id}')" style="${badgeStyle} background: rgba(255,77,106,.1); border: 1px solid var(--danger); color: var(--danger);" ${hoverEffect}>
-        <i class="fa-solid fa-lock"></i> Fatura Fechada (Virou) · Dia ${closingDay} <i class="fa-solid fa-pen" style="font-size:10px; margin-left:2px; opacity:0.7"></i>
-      </div>`;
-    }
-  } else {
-    invoiceStatusHtml = `<div onclick="editClosingDay('${month.id}')" style="${badgeStyle} background: var(--surface2); border: 1px solid var(--border); color: var(--text2);" ${hoverEffect}>
-      <i class="fa-solid fa-calendar-day"></i> Fatura fecha dia ${closingDay} <i class="fa-solid fa-pen" style="font-size:10px; margin-left:2px; opacity:0.7"></i>
-    </div>`;
+  // ---- cartões ----
+  const doCartao = id => month.expenses.filter(e => id === '_sem' ? !getCartao(e.cartaoId) : e.cartaoId === id);
+  const somaCartao = lista => ({
+    real: lista.reduce((s, e) => s + num(e.actual), 0),
+    futuro: lista.reduce((s, e) => s + num(e.future), 0)
+  });
+  const tiles = [];
+  cartoes().forEach(c => {
+    const t = somaCartao(doCartao(c.id));
+    const ativo = cartaoFiltro === c.id;
+    tiles.push(`
+      <div class="cartao${ativo ? ' ativo' : ''}" style="background:linear-gradient(135deg, ${c.cor}, ${c.cor}cc); color:${corTexto(c.cor)}" onclick="filtraCartao('${c.id}')">
+        <div class="cartao-topo"><span>${h(c.nome)}</span><button class="cartao-edit" onclick="event.stopPropagation(); openCartaoModal('${c.id}')"><i class="fa-solid fa-pen"></i></button></div>
+        <div class="cartao-valor">${fmtCurto(t.real)}</div>
+        <div class="cartao-rodape"><span>${t.futuro > t.real ? 'Futuro ' + fmtCurto(t.futuro) : textoFechamento(month, c.fechamento)}</span><span>${c.final ? '•••• ' + h(c.final) : ''}</span></div>
+      </div>`);
+  });
+  const semCartao = doCartao('_sem');
+  if (semCartao.length || !cartoes().length) {
+    const t = somaCartao(semCartao);
+    const ativo = cartaoFiltro === '_sem';
+    tiles.push(`
+      <div class="cartao neutro${ativo ? ' ativo' : ''}" onclick="filtraCartao('_sem')">
+        <div class="cartao-topo"><span>${cartoes().length ? 'Sem cartão' : 'Fatura'}</span><button class="cartao-edit" onclick="event.stopPropagation(); editClosingDay('${month.id}')"><i class="fa-solid fa-calendar-day"></i></button></div>
+        <div class="cartao-valor">${fmtCurto(t.real)}</div>
+        <div class="cartao-rodape"><span>${t.futuro > t.real ? 'Futuro ' + fmtCurto(t.futuro) : textoFechamento(month)}</span></div>
+      </div>`);
   }
+  tiles.push(`<button class="cartao novo" onclick="openCartaoModal()"><i class="fa-solid fa-plus"></i><span>Cartão</span></button>`);
+
+  // ---- caixinhas ----
+  const caixas = caixinhas().map(c => {
+    const saldo = saldoCaixinha(c);
+    const meta = num(c.meta);
+    const pct = meta > 0 ? Math.min(100, Math.max(0, saldo / meta * 100)) : 0;
+    return `
+      <div class="caixa" onclick="openCaixinha('${c.id}')">
+        <div class="caixa-ic" style="background:${c.cor}22;color:${c.cor}"><i class="fa-solid fa-piggy-bank"></i></div>
+        <div class="caixa-nome">${h(c.nome)}</div>
+        <div class="caixa-valor">${fmtCurto(saldo)}</div>
+        ${meta > 0 ? `<div class="barra"><div style="width:${pct}%;background:${c.cor}"></div></div><div class="caixa-meta">${Math.round(pct)}% de ${fmtCurto(meta)}</div>` : ''}
+      </div>`;
+  }).join('') + `<button class="caixa novo" onclick="openCaixinhaEdit()"><i class="fa-solid fa-plus"></i><span>Caixinha</span></button>`;
+
+  // ---- categorias ----
+  const porCat = {};
+  month.expenses.forEach(e => {
+    const v = num(e.future);
+    if (!v) return;
+    const c = getCategory(e.categoryId || e.category);
+    (porCat[c.name] = porCat[c.name] || { v: 0, cor: c.color }).v += v;
+  });
+  month.pix.forEach(p => {
+    const v = num(p.value); if (!v) return;
+    const c = getCategory(p.categoryId || p.category);
+    (porCat[c.name] = porCat[c.name] || { v: 0, cor: c.color }).v += v;
+  });
+  const cats = Object.entries(porCat).filter(([, x]) => x.v > 0).sort((a, b) => b[1].v - a[1].v);
+  const maxCat = cats.length ? cats[0][1].v : 1;
+  const catsHtml = cats.length ? cats.map(([n, x]) => `
+      <div class="cat-linha">
+        <div class="cat-nome"><span class="ponto" style="background:${x.cor}"></span>${h(n)}</div>
+        <div class="cat-valor">${fmtCurto(x.v)}</div>
+        <div class="barra"><div style="width:${x.v / maxCat * 100}%;background:${x.cor}"></div></div>
+      </div>`).join('') : `<div class="lista-vazia">—</div>`;
+
+  // ---- lista ----
+  let lista = '', resumo = '';
+  if (abaLista === 'cartao') {
+    const itens = (cartaoFiltro ? doCartao(cartaoFiltro) : month.expenses).slice().sort((a, b) => {
+      if (!!a.refund !== !!b.refund) return a.refund ? 1 : -1;
+      const ca = getCategory(a.categoryId || a.category).name, cb = getCategory(b.categoryId || b.category).name;
+      return ca.localeCompare(cb) || a.name.localeCompare(b.name);
+    });
+    const t = { e: 0, f: 0, a: 0 };
+    itens.forEach(e => { t.e += num(e.estimated); t.f += num(e.future); t.a += num(e.actual); });
+    resumo = `<div class="trio"><div><span>Estimado</span><b>${fmtCurto(t.e)}</b></div><div><span>Futuro</span><b class="warn">${fmtCurto(t.f)}</b></div><div><span>Real</span><b>${fmtCurto(t.a)}</b></div></div>`;
+    lista = itens.map(e => {
+      const cat = getCategory(e.categoryId || e.category);
+      const cartao = getCartao(e.cartaoId);
+      const sub = [cat.name, cartoes().length > 1 && !cartaoFiltro && cartao ? cartao.nome : '', e.obs].filter(Boolean).map(h).join(' · ');
+      const a = num(e.actual), f = num(e.future), est = num(e.estimated);
+      let extra = '';
+      if (e.refund) extra = '<span class="chip ok">estorno</span>';
+      else if (e.statusChoice === 'next') extra = '<span class="chip roxo">mês que vem</span>';
+      else if (est > 0 && Math.max(a, f) > est) extra = '<span class="chip ruim">acima</span>';
+      return `
+        <div class="linha" onclick="${e.refund ? `editRefund('${e.id}')` : `editExpense('${e.id}')`}">
+          ${e.refund ? `<div class="linha-ic" style="background:rgba(0,212,170,.13);color:var(--ok)"><i class="fa-solid fa-rotate-left"></i></div>` : iconeLinha(e.name, cat.color)}
+          <div class="linha-txt"><div class="linha-nome">${h(e.name)}${e.banco ? ' <i class="fa-solid fa-building-columns marca-banco"></i>' : ''}</div><div class="linha-sub">${sub}</div></div>
+          <div class="linha-val">
+            <div class="v ${e.refund ? 'pos' : ''}">${e.refund ? '+ ' + fmtCurto(-a) : fmtCurto(a)}</div>
+            <div class="s">${!e.refund && f > a ? 'de ' + fmtCurto(f) : ''}${extra}</div>
+          </div>
+        </div>`;
+    }).join('');
+  } else if (abaLista === 'pix') {
+    resumo = `<div class="trio"><div><span>Pix e débito</span><b>${fmtCurto(totalPix)}</b></div><div><span>Guardado</span><b>${fmtCurto(guardado)}</b></div></div>`;
+    lista = month.pix.slice().sort((a, b) => getCategory(a.categoryId || a.category).name.localeCompare(getCategory(b.categoryId || b.category).name) || a.name.localeCompare(b.name)).map(p => {
+      const cat = getCategory(p.categoryId || p.category);
+      const sub = [cat.name, p.isFixed ? 'fixo' : '', p.obs].filter(Boolean).map(h).join(' · ');
+      return `
+        <div class="linha" onclick="editPix('${p.id}')">
+          ${iconeLinha(p.name, cat.color)}
+          <div class="linha-txt"><div class="linha-nome">${h(p.name)}${p.banco ? ' <i class="fa-solid fa-building-columns marca-banco"></i>' : ''}</div><div class="linha-sub">${sub}</div></div>
+          <div class="linha-val"><div class="v">${fmtCurto(p.value)}</div></div>
+        </div>`;
+    }).join('');
+  } else {
+    resumo = `<div class="trio"><div><span>Entradas</span><b class="pos">${fmtCurto(totalIncome)}</b></div></div>`;
+    lista = month.income.map(i => `
+        <div class="linha" onclick="editIncome('${i.id}')">
+          <div class="linha-ic" style="background:rgba(0,212,170,.13);color:var(--ok)"><i class="fa-solid fa-arrow-down"></i></div>
+          <div class="linha-txt"><div class="linha-nome">${h(i.name)}${i.banco ? ' <i class="fa-solid fa-building-columns marca-banco"></i>' : ''}</div><div class="linha-sub">${h(i.obs || '')}</div></div>
+          <div class="linha-val"><div class="v pos">+ ${fmtCurto(i.value)}</div></div>
+        </div>`).join('');
+  }
+  if (!lista) lista = `<div class="lista-vazia">Nada por aqui</div>`;
+
+  const aba = (id, txt) => `<button class="${abaLista === id ? 'on' : ''}" onclick="mudaAba('${id}')">${txt}</button>`;
+  const nomeFiltro = cartaoFiltro === '_sem' ? (cartoes().length ? 'Sem cartão' : 'Fatura') : (getCartao(cartaoFiltro) || {}).nome;
 
   main.innerHTML = `
-    <div class="dashboard-layout">
-      <div class="cards-column">
-        
-        ${invoiceStatusHtml}
-
-        <div class="summary-grid">
-          <div class="summary-card green"><div class="label">Total Entradas</div><div class="value">${fmt(totalIncome)}</div></div>
-          <div class="summary-card purple"><div class="label">Estimativa Inicial</div><div class="value">${fmt(totalEstimated)}</div></div>
-          <div class="summary-card yellow"><div class="label">Gastos Futuros</div><div class="value">${fmt(totalFuture)}</div></div>
-          <div class="summary-card red"><div class="label">Fatura Atualmente</div><div class="value">${fmt(totalActual)}</div></div>
-          <div class="summary-card blue"><div class="label">Total PIX</div><div class="value">${fmt(totalPix)}</div></div>
-        </div>
-        <div class="summary-highlight">
-          <div class="summary-card ${sobraEstimada >= 0 ? 'green' : 'red'}">
-            <div class="label">Sobra Estimada</div>
-            <div class="value">${fmt(sobraEstimada)}</div>
+    <div class="painel">
+      <div class="col-a">
+        <section class="hero">
+          <div class="hero-label">Sobra atual</div>
+          <div class="hero-valor ${sobraAtual < 0 ? 'neg' : ''}">${fmtCurto(sobraAtual)}</div>
+          <div class="hero-sub">Estimada ${fmtCurto(sobraEstimada)}</div>
+          <div class="hero-linha">
+            <div><span class="seta pos"><i class="fa-solid fa-arrow-down"></i></span><div><small>Entradas</small><b>${fmtCurto(totalIncome)}</b></div></div>
+            <div><span class="seta neg"><i class="fa-solid fa-arrow-up"></i></span><div><small>Saídas</small><b>${fmtCurto(saidas)}</b></div></div>
           </div>
-          <div class="summary-card ${sobraAtual >= 0 ? 'green' : 'red'}">
-            <div class="label">Sobra Atual</div>
-            <div class="value">${fmt(sobraAtual)}</div>
-          </div>
+        </section>
+
+        <div class="bloco-titulo">Cartões</div>
+        <div class="carrossel">${tiles.join('')}</div>
+
+        <div class="bloco-titulo">Caixinhas</div>
+        <div class="carrossel">${caixas}</div>
+
+        <div class="bloco-titulo">Por categoria</div>
+        <div class="cartao-branco cats">${catsHtml}</div>
+      </div>
+
+      <div class="col-b">
+        <div class="segmento">${aba('cartao', 'Cartão')}${aba('pix', 'Pix e débito')}${aba('entrada', 'Entradas')}</div>
+        ${abaLista === 'cartao' && cartaoFiltro ? `<button class="filtro" onclick="filtraCartao(null)">${h(nomeFiltro)} <i class="fa-solid fa-xmark"></i></button>` : ''}
+        <div class="cartao-branco">
+          ${resumo}
+          <div class="lista">${lista}</div>
         </div>
-      </div>
-      <div class="chart-column">
-        <h4 style="font-size:13px; color:var(--muted); text-transform:uppercase; margin-bottom:10px; width:100%"><i class="fa-solid fa-chart-pie" style="margin-right:6px"></i> Despesas por Categoria</h4>
-        <div id="chart-container" style="position: relative; width: 100%; height: 235px;">
-          <canvas id="categoryChart"></canvas>
-        </div>
-        <div id="chart-empty" class="empty" style="display:none; padding:20px 0"><div class="icon" style="font-size:24px"><i class="fa-solid fa-chart-pie"></i></div><p>Adicione gastos para ver o gráfico.</p></div>
-      </div>
-    </div>
 
-    <div class="section">
-      <div class="section-header">
-        <div class="section-title"><i class="fa-regular fa-credit-card"></i> Gastos Cartão / Faturas</div>
-        <div style="display:flex; gap:8px;">
-          <button class="btn btn-ghost btn-sm" onclick="openRefundModal()" style="color:var(--ok);" title="Lançar estorno na fatura"><i class="fa-solid fa-rotate-left"></i> Estorno</button>
-          <button class="btn btn-primary btn-sm" onclick="openExpenseModal()"><i class="fa-solid fa-plus"></i> Adicionar</button>
-        </div>
-      </div>
-      <div class="table-wrapper">
-        <table>
-          <thead>
-          <tr>
-              <th onclick="setSort('name')" style="cursor:pointer; user-select:none" title="Ordenar">Descrição ${getSortIcon('name')}</th>
-              <th onclick="setSort('category')" style="cursor:pointer; user-select:none" title="Ordenar">Categoria ${getSortIcon('category')}</th>
-              <th class="right">Estimado</th>
-              <th class="right">Futuro</th>
-              <th onclick="setSort('actual')" class="right" style="cursor:pointer; user-select:none" title="Ordenar">Real (Atual) ${getSortIcon('actual')}</th>
-              <th>Observação</th>
-              <th onclick="setSort('status')" style="cursor:pointer; user-select:none" title="Ordenar">Status ${getSortIcon('status')}</th>
-              <th style="width: 80px;"></th>
-            </tr>
-          </thead>
-          <tbody id="expenses-body">
-            ${month.expenses.length === 0 ? `<tr><td colspan="8"><div class="empty"><div class="icon"><i class="fa-solid fa-receipt"></i></div><p>Nenhum gasto de fatura ainda.</p></div></td></tr>` : 
-            month.expenses.slice().sort((a,b) => {
-              if (!!a.refund !== !!b.refund) return a.refund ? 1 : -1; // estornos sempre no fim
-              let res = 0;
-              if (sortCol === 'name') res = a.name.localeCompare(b.name);
-              else if (sortCol === 'category') res = getCategory(a.categoryId || a.category).name.localeCompare(getCategory(b.categoryId || b.category).name);
-              else if (sortCol === 'actual') res = Number(a.actual||0) - Number(b.actual||0);
-              else if (sortCol === 'status') res = getStatusWeight(a) - getStatusWeight(b);
-              return res * sortDir;
-            }).map(exp => {
-              const cat = getCategory(exp.categoryId || exp.category);
-              if (exp.refund) return `
-                <tr>
-                  <td><i class="fa-solid fa-rotate-left" style="color:var(--ok); font-size:11px; margin-right:6px"></i><strong>${exp.name}</strong>${lastEditBadge(exp)}</td>
-                  <td>${exp.categoryId ? `<span class="badge cat" style="border-color:${cat.color}; color:${cat.color}">${cat.name}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
-                  <td class="right money" style="color:var(--muted)">—</td>
-                  <td class="right money" style="color:var(--ok)">${fmt(exp.future)}</td>
-                  <td class="right money" style="color:var(--ok)">${fmt(exp.actual)}</td>
-                  <td style="color:var(--text2);font-size:12px">${exp.obs || '—'}</td>
-                  <td><span class="badge ok"><i class="fa-solid fa-rotate-left"></i> Estorno</span></td>
-                  <td class="row-actions">
-                    <button class="btn btn-ghost btn-sm" onclick="editRefund('${exp.id}')" title="Editar"><i class="fa-solid fa-pen"></i></button>
-                    <button class="btn btn-danger btn-sm" onclick="deleteExpense('${exp.id}')" title="Excluir"><i class="fa-solid fa-xmark"></i></button>
-                  </td>
-                </tr>
-              `;
-              return `
-                <tr>
-                  <td><strong>${exp.name}</strong>${lastEditBadge(exp)}</td>
-                  <td><span class="badge cat" style="border-color:${cat.color}; color:${cat.color}">${cat.name}</span></td>
-                  <td class="right money" style="color:var(--muted)">${fmt(exp.estimated)}</td>
-                  <td class="right money" style="color:var(--warn)">${fmt(exp.future)}</td>
-                  <td class="right money" style="color:var(--danger)">${fmt(exp.actual)}</td>
-                  <td style="color:var(--text2);font-size:12px">${exp.obs || '—'}</td>
-                  <td>${getStatusHtml(exp)}</td>
-                  <td class="row-actions">
-                    <button class="btn btn-ghost btn-sm" onclick="openQuickAdd('expense', '${exp.id}', '${esc(exp.name)}')" style="color: var(--ok);" title="Soma Rápida"><i class="fa-solid fa-plus"></i></button>
-                    <button class="btn btn-ghost btn-sm" onclick="editExpense('${exp.id}')" title="Editar"><i class="fa-solid fa-pen"></i></button>
-                    <button class="btn btn-danger btn-sm" onclick="deleteExpense('${exp.id}')" title="Excluir"><i class="fa-solid fa-xmark"></i></button>
-                  </td>
-                </tr>
-              `;
-            }).join('')}
-          </tbody>
-          ${month.expenses.length > 0 ? `
-          <tfoot>
-            <tr class="total-row">
-              <td colspan="2">TOTAL CARTÕES</td>
-              <td class="right money">${fmt(totalEstimated)}</td>
-              <td class="right money">${fmt(totalFuture)}</td>
-              <td class="right money">${fmt(totalActual)}</td>
-              <td colspan="3"></td>
-            </tr>
-          </tfoot>` : ''}
-        </table>
-      </div>
-    </div>
+        <details class="historico">
+          <summary>Histórico do mês</summary>
+          ${renderLog(month)}
+        </details>
 
-    <div class="section">
-      <div class="section-header">
-        <div class="section-title" style="color:#5ca1fc"><i class="fa-solid fa-mobile-screen"></i> Gastos PIX / Débito</div>
-        <button class="btn btn-primary btn-sm" onclick="openPixModal()" style="background:#5ca1fc;border-color:#5ca1fc"><i class="fa-solid fa-plus"></i> Adicionar PIX</button>
+        <button class="btn-apagar-mes" onclick="deleteMonth('${month.id}')"><i class="fa-solid fa-trash"></i> Apagar ${h(month.name)}</button>
       </div>
-      <div class="table-wrapper">
-        <table>
-          <thead>
-            <tr>
-              <th>Descrição</th>
-              <th>Categoria</th>
-              <th class="right">Valor</th>
-              <th>Observação</th>
-              <th style="width: 80px;"></th>
-            </tr>
-          </thead>
-          <tbody>
-            ${month.pix.length === 0 ? `<tr><td colspan="5"><div class="empty"><div class="icon"><i class="fa-solid fa-mobile-screen"></i></div><p>Nenhum gasto à vista ainda.</p></div></td></tr>` : 
-            month.pix.slice().sort((a,b) => getCategory(a.categoryId || a.category).name.localeCompare(getCategory(b.categoryId || b.category).name)).map(p => {
-              const cat = getCategory(p.categoryId || p.category);
-              return `
-              <tr>
-                <td><strong>${p.name}</strong>${p.isFixed ? ` <i class="fa-solid fa-thumbtack" style="color:#5ca1fc;font-size:11px" title="Gasto fixo"></i>` : ''}${lastEditBadge(p)}</td>
-                <td><span class="badge cat" style="border-color:${cat.color}; color:${cat.color}">${cat.name}</span></td>
-                <td class="right money" style="color:var(--danger)">${fmt(p.value)}</td>
-                <td style="color:var(--text2);font-size:12px">${p.obs || '—'}</td>
-                <td class="row-actions">
-                  <button class="btn btn-ghost btn-sm" onclick="openQuickAdd('pix', '${p.id}', '${esc(p.name)}')" style="color: var(--ok);" title="Soma Rápida"><i class="fa-solid fa-plus"></i></button>
-                  <button class="btn btn-ghost btn-sm" onclick="editPix('${p.id}')" title="Editar"><i class="fa-solid fa-pen"></i></button>
-                  <button class="btn btn-danger btn-sm" onclick="deletePix('${p.id}')" title="Excluir"><i class="fa-solid fa-xmark"></i></button>
-                </td>
-              </tr>
-            `}).join('')}
-          </tbody>
-          ${month.pix.length > 0 ? `
-          <tfoot>
-            <tr class="total-row">
-              <td colspan="2">TOTAL PIX</td>
-              <td class="right money" style="color:#5ca1fc">${fmt(totalPix)}</td>
-              <td colspan="2"></td>
-            </tr>
-          </tfoot>` : ''}
-        </table>
-      </div>
-    </div>
-
-    <div class="section">
-      <div class="section-header">
-        <div class="section-title"><i class="fa-solid fa-sack-dollar"></i> Entradas</div>
-        <button class="btn btn-primary btn-sm" onclick="openIncomeModal()"><i class="fa-solid fa-plus"></i> Adicionar</button>
-      </div>
-      <div class="table-wrapper">
-        <table>
-          <thead><tr><th>Fonte</th><th class="right">Valor</th><th>Observação</th><th style="width: 80px;"></th></tr></thead>
-          <tbody>
-            ${month.income.length === 0 ? `<tr><td colspan="4"><div class="empty"><div class="icon"><i class="fa-solid fa-hand-holding-dollar"></i></div><p>Nenhuma entrada ainda.</p></div></td></tr>` : 
-            month.income.map(inc => `
-              <tr>
-                <td><strong>${inc.name}</strong>${lastEditBadge(inc)}</td>
-                <td class="right money" style="color:var(--ok)">${fmt(inc.value)}</td>
-                <td style="color:var(--text2);font-size:12px">${inc.obs || '—'}</td>
-                <td class="row-actions">
-                  <button class="btn btn-ghost btn-sm" onclick="editIncome('${inc.id}')" title="Editar"><i class="fa-solid fa-pen"></i></button>
-                  <button class="btn btn-danger btn-sm" onclick="deleteIncome('${inc.id}')" title="Excluir"><i class="fa-solid fa-xmark"></i></button>
-                </td>
-              </tr>
-            `).join('')}
-          </tbody>
-          ${month.income.length > 0 ? `
-          <tfoot>
-            <tr class="total-row">
-              <td>TOTAL ENTRADAS</td>
-              <td class="right money">${fmt(totalIncome)}</td>
-              <td colspan="2"></td>
-            </tr>
-          </tfoot>` : ''}
-        </table>
-      </div>
-    </div>
-
-    <div class="section">
-      <div class="section-header"><div class="section-title"><i class="fa-solid fa-list-check"></i> Histórico do mês</div></div>
-      ${renderLog(month)}
-    </div>
-
-    <div style="margin-top:16px;text-align:right">
-      <button class="btn btn-danger" onclick="deleteMonth('${month.id}')"><i class="fa-solid fa-trash"></i> Deletar mês "${month.name}"</button>
     </div>
   `;
-  renderChart(month);
+}
+
+function mudaAba(id) { abaLista = id; renderAll(); }
+function filtraCartao(id) {
+  cartaoFiltro = cartaoFiltro === id ? null : id;
+  if (cartaoFiltro) abaLista = 'cartao';
+  renderAll();
+}
+
+// ===== BOTÃO + =====
+function openNovo() { openModal('modal-novo'); }
+function novo(tipo) {
+  closeModal('modal-novo');
+  if (tipo === 'cartao') openExpenseModal();
+  else if (tipo === 'pix') openPixModal();
+  else if (tipo === 'entrada') openIncomeModal();
+  else if (tipo === 'estorno') openRefundModal();
+  else if (tipo === 'caixinha') {
+    if (!caixinhas().length) openCaixinhaEdit();
+    else openCaixinha(caixinhas()[0].id);
+  }
+}
+
+// ===== CARTÕES =====
+let editingCartaoId = null;
+function openCartaoModal(id) {
+  editingCartaoId = id || null;
+  const c = id ? getCartao(id) : null;
+  document.getElementById('modal-cartao-title').textContent = c ? 'Editar cartão' : 'Novo cartão';
+  document.getElementById('car-nome').value = c ? c.nome : '';
+  document.getElementById('car-final').value = c ? (c.final || '') : '';
+  document.getElementById('car-fecha').value = c ? (c.fechamento || '') : '';
+  const cor = c ? c.cor : CORES_CARTAO[cartoes().length % CORES_CARTAO.length];
+  document.getElementById('car-cor').value = cor;
+  renderCoresCartao(cor);
+  document.getElementById('car-apagar').style.display = c ? '' : 'none';
+  openModal('modal-cartao');
+}
+function renderCoresCartao(sel) {
+  document.getElementById('car-cores').innerHTML = CORES_CARTAO.map(c =>
+    `<button class="bolinha${c === sel ? ' on' : ''}" style="background:${c}" onclick="escolheCorCartao('${c}')"></button>`).join('');
+}
+function escolheCorCartao(c) { document.getElementById('car-cor').value = c; renderCoresCartao(c); }
+function saveCartao() {
+  const nome = document.getElementById('car-nome').value.trim();
+  if (!nome) return alert('Dá um nome pro cartão!');
+  const final = document.getElementById('car-final').value.replace(/\D/g, '').slice(-4);
+  const fechamento = parseInt(document.getElementById('car-fecha').value) || null;
+  const cor = document.getElementById('car-cor').value;
+  if (editingCartaoId) Object.assign(getCartao(editingCartaoId), { nome, final, fechamento, cor });
+  else cartoes().push({ id: genId(), nome, final, fechamento, cor });
+  save(); closeModal('modal-cartao'); renderAll();
+}
+function deleteCartao() {
+  if (!editingCartaoId || !confirm('Apagar esse cartão? Os gastos dele ficam em "Sem cartão".')) return;
+  data.cartoes = cartoes().filter(c => c.id !== editingCartaoId);
+  if (cartaoFiltro === editingCartaoId) cartaoFiltro = null;
+  save(); closeModal('modal-cartao'); renderAll();
+}
+function populateCartaoSelect(sel) {
+  const el = document.getElementById('exp-cartao');
+  el.innerHTML = `<option value="">Sem cartão</option>` + cartoes().map(c => `<option value="${c.id}">${h(c.nome)}</option>`).join('');
+  el.value = sel || '';
+  document.getElementById('grp-exp-cartao').style.display = cartoes().length ? '' : 'none';
+}
+
+// ===== CAIXINHAS =====
+let caixinhaAberta = null, editingCaixinhaId = null;
+function openCaixinhaEdit(id) {
+  editingCaixinhaId = id || null;
+  const c = id ? caixinhas().find(x => x.id === id) : null;
+  document.getElementById('modal-caixa-edit-title').textContent = c ? 'Editar caixinha' : 'Nova caixinha';
+  document.getElementById('cx-nome').value = c ? c.nome : '';
+  setMoneyValue('cx-meta', c ? c.meta : '');
+  setMoneyValue('cx-inicial', c ? c.inicial : '');
+  document.getElementById('cx-cor').value = c ? c.cor : '#00d4aa';
+  document.getElementById('cx-apagar').style.display = c ? '' : 'none';
+  closeModal('modal-caixa');
+  openModal('modal-caixa-edit');
+}
+function saveCaixinhaEdit() {
+  const nome = document.getElementById('cx-nome').value.trim();
+  if (!nome) return alert('Dá um nome pra caixinha!');
+  const meta = getMoneyValue('cx-meta'), inicial = getMoneyValue('cx-inicial'), cor = document.getElementById('cx-cor').value;
+  if (editingCaixinhaId) Object.assign(caixinhas().find(x => x.id === editingCaixinhaId), { nome, meta, inicial, cor });
+  else caixinhas().push({ id: genId(), nome, meta, inicial, cor, movs: [] });
+  save(); closeModal('modal-caixa-edit'); renderAll();
+}
+function deleteCaixinha() {
+  if (!editingCaixinhaId || !confirm('Apagar essa caixinha e o histórico dela?')) return;
+  data.caixinhas = caixinhas().filter(c => c.id !== editingCaixinhaId);
+  save(); closeModal('modal-caixa-edit'); renderAll();
+}
+function openCaixinha(id) {
+  caixinhaAberta = id;
+  const sel = document.getElementById('cx-escolha');
+  sel.innerHTML = caixinhas().map(c => `<option value="${c.id}">${h(c.nome)}</option>`).join('');
+  sel.value = id;
+  setMoneyValue('cx-valor', '');
+  renderCaixinha();
+  openModal('modal-caixa');
+}
+function renderCaixinha() {
+  const c = caixinhas().find(x => x.id === caixinhaAberta);
+  if (!c) return;
+  document.getElementById('cx-saldo').textContent = fmtCurto(saldoCaixinha(c));
+  const movs = (c.movs || []).slice().sort((a, b) => b.ts - a.ts).slice(0, 30);
+  document.getElementById('cx-movs').innerHTML = movs.length ? movs.map(m => {
+    const mes = data.months.find(x => x.id === m.mesId);
+    const quando = new Date(m.ts).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+    return `<div class="linha mini">
+      <div class="linha-txt"><div class="linha-nome">${m.valor >= 0 ? 'Guardou' : 'Resgatou'}${m.banco ? ' <i class="fa-solid fa-building-columns marca-banco"></i>' : ''}</div><div class="linha-sub">${quando}${mes ? ' · ' + h(mes.name) : ''}${m.obs ? ' · ' + h(m.obs) : ''}</div></div>
+      <div class="linha-val"><div class="v ${m.valor >= 0 ? 'pos' : ''}">${m.valor >= 0 ? '+ ' : '− '}${fmtCurto(Math.abs(m.valor))}</div></div>
+      <button class="ic pequeno" onclick="apagaMov('${m.id}')"><i class="fa-solid fa-xmark"></i></button>
+    </div>`;
+  }).join('') : '<div class="lista-vazia">—</div>';
+}
+function trocaCaixinha(id) { caixinhaAberta = id; renderCaixinha(); }
+function movCaixinha(sinalMov) {
+  const c = caixinhas().find(x => x.id === caixinhaAberta);
+  const v = Math.abs(getMoneyValue('cx-valor'));
+  if (!c || !v) return;
+  (c.movs = c.movs || []).push({ id: genId(), ts: Date.now(), valor: sinalMov * v, mesId: currentMonth });
+  setMoneyValue('cx-valor', '');
+  save(); renderCaixinha(); renderAll();
+}
+function apagaMov(id) {
+  const c = caixinhas().find(x => x.id === caixinhaAberta);
+  if (!c || !confirm('Apagar esse movimento?')) return;
+  c.movs = c.movs.filter(m => m.id !== id);
+  save(); renderCaixinha(); renderAll();
+}
+
+// ===== EXCLUIR / SOMAR DE DENTRO DA EDIÇÃO =====
+function apagaDaEdicao(tipo) {
+  if (tipo === 'expense' && editingExpenseId) { const id = editingExpenseId; closeExpenseModal(); deleteExpense(id); }
+  if (tipo === 'pix' && editingPixId) { const id = editingPixId; closePixModal(); deletePix(id); }
+  if (tipo === 'income' && editingIncomeId) { const id = editingIncomeId; closeIncomeModal(); deleteIncome(id); }
+  if (tipo === 'refund' && editingRefundId) { const id = editingRefundId; closeRefundModal(); deleteExpense(id); }
+}
+function somaDaEdicao(tipo) {
+  const month = data.months.find(m => m.id === currentMonth);
+  if (tipo === 'expense' && editingExpenseId) {
+    const e = month.expenses.find(x => x.id === editingExpenseId); const id = editingExpenseId;
+    closeExpenseModal(); openQuickAdd('expense', id, e.name);
+  }
+  if (tipo === 'pix' && editingPixId) {
+    const p = month.pix.find(x => x.id === editingPixId); const id = editingPixId;
+    closePixModal(); openQuickAdd('pix', id, p.name);
+  }
 }
 
 function renderLog(month) {
@@ -1747,7 +2138,7 @@ function renderLog(month) {
       <div class="log-entry">
         <div class="log-icon ${colorClass}">${item.isRefund ? '<i class="fa-solid fa-rotate-left"></i>' : item.type === 'expense' ? '<i class="fa-solid fa-money-bill-wave"></i>' : '<i class="fa-solid fa-sack-dollar"></i>'}</div>
         <div class="log-details">
-          <div class="log-name">${item.name}</div>
+          <div class="log-name">${h(item.name)}</div>
           <div class="log-meta">
             ${new Date(item.ts).toLocaleDateString('pt-BR', {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}
             ${item.method ? ' · ' + item.method : ''}
@@ -1794,6 +2185,7 @@ function deleteLogItem(method, id, editTs) {
 
 // ===== MODAIS PADRÃO =====
 function openModal(id) { document.getElementById(id).classList.add('open'); }
+function marcaEdicao(id, on) { document.getElementById(id).classList.toggle('editando', !!on); }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
 document.querySelectorAll('.modal-overlay').forEach(el => {
@@ -1865,7 +2257,256 @@ function createMonth() {
 
   data.months.push(newMonth);
   currentMonth = newMonth.id;
+  const espera = bancoEstado().espera;
+  bancoEstado().espera = espera.filter(t => {
+    if (!lancaTransacao(t)) return true;
+    bancoEstado().vistos[t.id] = t.data; return false;
+  });
   save(); closeModal('modal-month'); document.getElementById('new-month-name').value = ''; renderAll();
+}
+
+// ===== BANCO AUTOMÁTICO (Open Finance) =====
+// O Worker entrega as transações do banco já simplificadas. Cada uma entra
+// sozinha no mês certo: cartão soma no Real da linha da fatura, Pix/débito
+// soma na linha de Pix, recebido vira Entrada. Estimado e Futuro não são
+// mexidos (só o Futuro sobe se o Real passar dele). Editar uma linha que veio
+// do banco ensina a regra: a próxima compra daquela loja já vem com o nome e a
+// categoria que você deu. Renomear pra uma linha que já existe junta as duas.
+const BANCO_INTERVALO = 20 * 60 * 1000;
+let bancoRodando = false;
+
+function bancoEstado() {
+  if (!data.banco) data.banco = { ativo: false, regras: {}, vistos: {}, espera: [] };
+  const b = data.banco;
+  b.regras = b.regras || {}; b.vistos = b.vistos || {}; b.espera = b.espera || [];
+  return b;
+}
+
+function chaveLoja(nome) {
+  return String(nome || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9 ]/g, ' ').replace(/\b\d+\b/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function nomeBonito(nome) {
+  const s = String(nome || '').trim();
+  if (s !== s.toUpperCase()) return s;
+  return s.toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
+}
+
+function semParcela(nome) { return String(nome).replace(/\s*\(\d+\/\d+\)\s*$/, ''); }
+
+// Data em que a fatura do mês fecha, a partir do nome ("Janeiro 2027")
+function fechamentoDe(m, dia) {
+  const n = (m.name || '').toLowerCase();
+  const i = MONTH_NAMES_PT.findIndex(mn => n.includes(mn));
+  const y = n.match(/(\d{4}|\d{2})\s*$/);
+  if (i < 0 || !y) return null;
+  let ano = parseInt(y[1]); if (ano < 100) ano += 2000;
+  return { ano, mes: i, fecha: new Date(ano, i, dia || m.closingDay || 29) };
+}
+
+function mesDaTransacao(t, cartao) {
+  const diaFecha = cartao && cartao.fechamento;
+  const meses = data.months.map(m => ({ m, f: fechamentoDe(m, diaFecha) })).filter(x => x.f);
+  if (!meses.length) return data.months[data.months.length - 1] || null;
+  const [a, mo, d] = t.data.split('-').map(Number);
+  const dia = new Date(a, mo - 1, d);
+
+  if (t.tipo === 'cartao' || t.tipo === 'estorno') {
+    if (t.vencimento) {
+      // a fatura que vence nesse dia é a do último fechamento antes dele
+      const [va, vm, vd] = t.vencimento.split('-').map(Number);
+      const venc = new Date(va, vm - 1, vd);
+      const antes = meses.filter(x => x.f.fecha < venc).sort((p, q) => q.f.fecha - p.f.fecha);
+      if (antes.length && (venc - antes[0].f.fecha) < 40 * 864e5) return antes[0].m;
+    }
+    const depois = meses.filter(x => x.f.fecha >= dia).sort((p, q) => p.f.fecha - q.f.fecha);
+    if (depois.length && (depois[0].f.fecha - dia) < 40 * 864e5) return depois[0].m;
+    return null;
+  }
+  const igual = meses.find(x => x.f.ano === a && x.f.mes === mo - 1);
+  return igual ? igual.m : null;
+}
+
+// Cartão do banco: liga a conta da Pluggy a um cartão daqui (cria se precisar)
+function cartaoDaTransacao(t) {
+  if (!t.conta) return null;
+  let c = cartoes().find(x => x.conta === t.conta);
+  if (c) return c;
+  const soltos = cartoes().filter(x => !x.conta);
+  c = soltos.find(x => t.final && x.final === t.final) || (soltos.length === 1 && !soltos[0].final && !cartoes().some(x => x.conta) ? soltos[0] : null);
+  if (c) { c.conta = t.conta; if (!c.final && t.final) c.final = t.final; return c; }
+  c = { id: genId(), nome: nomeBonito(t.contaNome || 'Cartão'), final: t.final || '', fechamento: null,
+        cor: CORES_CARTAO[cartoes().length % CORES_CARTAO.length], conta: t.conta };
+  cartoes().push(c);
+  return c;
+}
+
+function lancaTransacao(t) {
+  const cartao = (t.tipo === 'cartao' || t.tipo === 'estorno') ? cartaoDaTransacao(t) : null;
+  const month = mesDaTransacao(t, cartao);
+  if (!month) return false;
+  if (!month.pix) month.pix = [];
+  const b = bancoEstado();
+  const chave = chaveLoja(t.nome);
+  const regra = b.regras[chave] || {};
+  const nome = regra.nome || nomeBonito(t.nome);
+  const categoryId = regra.categoryId || '';
+  const v = Number(t.valor) || 0;
+  const now = Date.now();
+  const marca = item => {
+    item.banco = item.banco || { chaves: [] };
+    if (!item.banco.chaves.includes(chave)) item.banco.chaves.push(chave);
+  };
+
+  const cartaoId = cartao ? cartao.id : '';
+  if ((t.tipo === 'guardar' || t.tipo === 'resgatar') && caixinhas().length) {
+    const cx = caixinhas().find(c => c.id === regra.caixinhaId) || caixinhas()[0];
+    (cx.movs = cx.movs || []).push({ id: genId(), ts: new Date(t.data + 'T12:00:00').getTime() || now, valor: t.tipo === 'guardar' ? v : -v, mesId: month.id, banco: true, obs: nome });
+    return true;
+  }
+  if (t.tipo === 'guardar') t = { ...t, tipo: 'pix' };
+  if (t.tipo === 'resgatar') t = { ...t, tipo: 'entrada' };
+
+  if (t.tipo === 'cartao') {
+    const linha = t.parcela ? `${nome} (${t.parcela[0]}/${t.parcela[1]})` : nome;
+    let exp = month.expenses.find(e => !e.refund && e.name.toLowerCase() === linha.toLowerCase() && (!e.cartaoId || !getCartao(e.cartaoId) || e.cartaoId === cartaoId));
+    if (exp) {
+      if (!getCartao(exp.cartaoId) && cartaoId) exp.cartaoId = cartaoId;
+      exp.actual = Math.round(((Number(exp.actual) || 0) + v) * 100) / 100;
+      exp.future = Math.max(Number(exp.future) || 0, exp.actual);
+      (exp.edits = exp.edits || []).push({ diff: v, ts: now });
+      exp.updatedAt = now;
+    } else {
+      exp = { id: genId(), name: linha, categoryId, cartaoId, estimated: 0, future: v, actual: v, obs: '', ts: now, updatedAt: now };
+      month.expenses.push(exp);
+    }
+    marca(exp);
+  } else if (t.tipo === 'estorno') {
+    const exp = { id: genId(), refund: true, name: nome, categoryId, cartaoId, estimated: 0, future: -v, actual: -v, obs: '', ts: now, updatedAt: now };
+    marca(exp);
+    month.expenses.push(exp);
+  } else if (t.tipo === 'pix') {
+    let p = month.pix.find(x => x.name.toLowerCase() === nome.toLowerCase());
+    if (p) {
+      p.value = Math.round(((Number(p.value) || 0) + v) * 100) / 100;
+      (p.edits = p.edits || []).push({ diff: v, ts: now });
+      p.updatedAt = now;
+    } else {
+      p = { id: genId(), name: nome, categoryId, value: v, obs: '', isFixed: false, ts: now, updatedAt: now };
+      month.pix.push(p);
+    }
+    marca(p);
+  } else if (t.tipo === 'entrada') {
+    let inc = month.income.find(x => x.name.toLowerCase() === nome.toLowerCase());
+    if (inc) {
+      inc.value = Math.round(((Number(inc.value) || 0) + v) * 100) / 100;
+      (inc.edits = inc.edits || []).push({ diff: v, ts: now });
+      inc.updatedAt = now;
+    } else {
+      inc = { id: genId(), name: nome, value: v, obs: '', ts: now, updatedAt: now };
+      month.income.push(inc);
+    }
+    marca(inc);
+  }
+  return true;
+}
+
+// Chamado ao salvar a edição de uma linha que veio do banco
+function aprendeRegra(item, nome, categoryId) {
+  if (!item || !item.banco) return;
+  const b = bancoEstado();
+  item.banco.chaves.forEach(k => { b.regras[k] = { nome: semParcela(nome), categoryId: categoryId || '' }; });
+}
+
+// Renomeou pra uma linha que já existe no mês: junta as duas
+function juntaSeRepetido(lista, item, campos) {
+  const outro = lista.find(x => x !== item && !x.refund && !item.refund && x.name.toLowerCase() === item.name.toLowerCase());
+  if (!outro) return false;
+  const now = Date.now();
+  // soma o que já caiu; o Futuro planejado da linha de destino continua valendo
+  campos.forEach(c => { outro[c] = Math.round(((Number(outro[c]) || 0) + (Number(item[c]) || 0)) * 100) / 100; });
+  if ('future' in outro) outro.future = Math.max(Number(outro.future) || 0, Number(outro.actual) || 0);
+  const somado = Number(item.actual ?? item.value) || 0;
+  if (somado) (outro.edits = outro.edits || []).push({ diff: somado, ts: now });
+  if (item.banco) {
+    outro.banco = outro.banco || { chaves: [] };
+    item.banco.chaves.forEach(k => { if (!outro.banco.chaves.includes(k)) outro.banco.chaves.push(k); });
+  }
+  if (item.categoryId && !outro.categoryId) outro.categoryId = item.categoryId;
+  outro.updatedAt = now;
+  lista.splice(lista.indexOf(item), 1);
+  return true;
+}
+
+async function rodaBanco(forcar) {
+  const b = bancoEstado();
+  if (!b.ativo || bancoRodando || !sync.ativo()) return;
+  if (!forcar && b.ultimaBusca && Date.now() - b.ultimaBusca < BANCO_INTERVALO) return;
+  bancoRodando = true;
+  try {
+    const c = sync.config();
+    const q = b.ultimaBusca
+      ? 'criadasDesde=' + encodeURIComponent(new Date(b.ultimaBusca - 2 * 864e5).toISOString())
+      : 'desde=' + b.desde;
+    const r = await fetch(c.url.replace(/\/+$/, '') + '/grana/banco?' + q, { headers: { 'x-codigo': c.codigo }, cache: 'no-store' });
+    const resp = await r.json().catch(() => ({}));
+    if (!r.ok) { b.erro = resp.erro || ('erro ' + r.status); sync.salvarQuieto(); return; }
+
+    const novas = (resp.transacoes || []).filter(t => t.data >= b.desde && !b.vistos[t.id] && !b.espera.some(e => e.id === t.id));
+    const fila = b.espera.concat(novas);
+    let mudou = 0;
+    b.espera = [];
+    fila.forEach(t => {
+      if (lancaTransacao(t)) { b.vistos[t.id] = t.data; mudou++; }
+      else b.espera.push(t);
+    });
+    // esquece o que é velho demais pra voltar
+    const limite = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
+    Object.keys(b.vistos).forEach(id => { if (b.vistos[id] < limite) delete b.vistos[id]; });
+    b.espera = b.espera.filter(t => t.data >= limite);
+
+    b.ultimaBusca = resp.em || Date.now();
+    b.erro = '';
+    save();
+    if (mudou) { renderAll(); sinal('ok', mudou === 1 ? '1 lançamento do banco' : mudou + ' lançamentos do banco'); }
+  } catch (e) {
+    b.erro = 'sem conexão';
+  } finally {
+    bancoRodando = false;
+    renderBancoAjustes();
+  }
+}
+
+function renderBancoAjustes() {
+  const el = document.getElementById('banco-status');
+  if (!el) return;
+  const b = bancoEstado();
+  document.getElementById('banco-ativo').checked = !!b.ativo;
+  document.getElementById('banco-desde').value = b.desde || new Date().toISOString().slice(0, 10);
+  document.getElementById('banco-desde').disabled = !!b.ultimaBusca;
+  let txt = '';
+  if (!sync.ativo()) txt = 'Sincronia desligada';
+  else if (b.erro) txt = b.erro;
+  else if (b.ultimaBusca) txt = 'Última busca ' + new Date(b.ultimaBusca).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  if (b.espera.length) txt += (txt ? ' · ' : '') + b.espera.length + ' sem mês';
+  el.textContent = txt;
+  el.style.color = b.erro ? 'var(--danger)' : 'var(--muted)';
+}
+
+function ligaBanco(on) {
+  const b = bancoEstado();
+  b.ativo = on;
+  if (on && !b.ultimaBusca) b.desde = document.getElementById('banco-desde').value || new Date().toISOString().slice(0, 10);
+  save();
+  renderBancoAjustes();
+  if (on) rodaBanco(true);
+}
+
+function mudaDesdeBanco(v) {
+  const b = bancoEstado();
+  if (b.ultimaBusca) return;
+  b.desde = v; save();
 }
 
 // ===== GASTOS FATURAS =====
@@ -1878,7 +2519,7 @@ function openExpenseModal() {
   document.getElementById('exp-installments').value = 2;
   document.getElementById('div-installments').style.display = 'none';
   document.getElementById('exp-is-installment').parentElement.style.display = 'flex';
-  openModal('modal-expense');
+  marcaEdicao('modal-expense', false); populateCartaoSelect(cartaoFiltro && cartaoFiltro !== '_sem' ? cartaoFiltro : (cartoes().length === 1 ? cartoes()[0].id : '')); openModal('modal-expense');
 }
 function closeExpenseModal() { editingExpenseId = null; closeModal('modal-expense'); }
 
@@ -1912,7 +2553,7 @@ function editExpense(id) {
     document.getElementById('div-installments').style.display = 'none';
   }
 
-  openModal('modal-expense');
+  marcaEdicao('modal-expense', true); populateCartaoSelect(exp.cartaoId); document.getElementById('exp-status').innerHTML = exp.refund ? '' : getStatusHtml(exp); openModal('modal-expense');
 }
 
 function saveExpense() {
@@ -1922,6 +2563,7 @@ function saveExpense() {
   const future = getMoneyValue('exp-future');
   const actual = getMoneyValue('exp-actual');
   const obs = document.getElementById('exp-obs').value.trim();
+  const cartaoId = document.getElementById('exp-cartao').value || '';
   if (!name) return alert('Coloca a descrição!');
 
   if (document.getElementById('exp-is-installment').checked) {
@@ -1943,11 +2585,13 @@ function saveExpense() {
       const edits = oldObj.edits || [];
       if (diff !== 0) edits.push({ diff, ts: Date.now() });
 
-      month.expenses[idx] = { ...oldObj, name, categoryId, estimated, future, actual, obs, edits, updatedAt: Date.now() };
+      month.expenses[idx] = { ...oldObj, name, categoryId, cartaoId, estimated, future, actual, obs, edits, updatedAt: Date.now() };
+      aprendeRegra(oldObj, name, categoryId);
+      if (oldObj.banco) juntaSeRepetido(month.expenses, month.expenses[idx], ['estimated', 'actual']);
     }
   } else {
     const now = Date.now();
-    month.expenses.push({ id: genId(), name, categoryId, estimated, future, actual, obs, ts: now, updatedAt: now });
+    month.expenses.push({ id: genId(), name, categoryId, cartaoId, estimated, future, actual, obs, ts: now, updatedAt: now });
   }
   save(); closeExpenseModal(); renderAll();
 }
@@ -1973,7 +2617,7 @@ function openRefundModal() {
   editingRefundId = null;
   document.getElementById('modal-refund-title').innerHTML = '<i class="fa-solid fa-rotate-left"></i> Estorno na Fatura';
   ['ref-name','ref-category','ref-value','ref-obs'].forEach(id => document.getElementById(id).value = '');
-  openModal('modal-refund');
+  marcaEdicao('modal-refund', false); openModal('modal-refund');
   setTimeout(() => document.getElementById('ref-name').focus(), 100);
 }
 function closeRefundModal() { editingRefundId = null; closeModal('modal-refund'); }
@@ -1988,7 +2632,7 @@ function editRefund(id) {
   document.getElementById('ref-category').value = r.categoryId || r.category || '';
   setMoneyValue('ref-value', Math.abs(Number(r.actual) || Number(r.future) || 0));
   document.getElementById('ref-obs').value = r.obs || '';
-  openModal('modal-refund');
+  marcaEdicao('modal-refund', true); openModal('modal-refund');
 }
 
 function saveRefund() {
@@ -2010,9 +2654,10 @@ function saveRefund() {
       const edits = oldObj.edits || [];
       if (diff !== 0) edits.push({ diff, ts: now });
       month.expenses[idx] = { ...oldObj, name, categoryId, future: -value, actual: -value, obs, edits, updatedAt: now };
+      aprendeRegra(oldObj, name, categoryId);
     }
   } else {
-    month.expenses.push({ id: genId(), refund: true, name, categoryId, estimated: 0, future: -value, actual: -value, obs, ts: now, updatedAt: now });
+    month.expenses.push({ id: genId(), refund: true, cartaoId: cartaoFiltro && cartaoFiltro !== '_sem' ? cartaoFiltro : (cartoes().length === 1 ? cartoes()[0].id : ''), name, categoryId, estimated: 0, future: -value, actual: -value, obs, ts: now, updatedAt: now });
   }
   save(); closeRefundModal(); renderAll();
 }
@@ -2023,7 +2668,7 @@ function openPixModal() {
   document.getElementById('modal-pix-title').innerHTML = '<i class="fa-solid fa-mobile-screen"></i> Adicionar PIX / Débito';
   ['pix-name','pix-category','pix-value','pix-obs'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('pix-fixed').checked = false;
-  openModal('modal-pix');
+  marcaEdicao('modal-pix', false); openModal('modal-pix');
 }
 function closePixModal() { editingPixId = null; closeModal('modal-pix'); }
 
@@ -2038,7 +2683,7 @@ function editPix(id) {
   setMoneyValue('pix-value', p.value);
   document.getElementById('pix-obs').value = p.obs || '';
   document.getElementById('pix-fixed').checked = !!p.isFixed;
-  openModal('modal-pix');
+  marcaEdicao('modal-pix', true); openModal('modal-pix');
 }
 
 function savePix() {
@@ -2063,6 +2708,8 @@ function savePix() {
       if (diff !== 0) edits.push({ diff, ts: Date.now() });
 
       month.pix[idx] = { ...oldObj, name, categoryId, value, obs, isFixed, edits, updatedAt: Date.now() };
+      aprendeRegra(oldObj, name, categoryId);
+      if (oldObj.banco) juntaSeRepetido(month.pix, month.pix[idx], ['value']);
     }
   } else {
     const now = Date.now();
@@ -2082,7 +2729,7 @@ function openIncomeModal() {
   editingIncomeId = null;
   document.getElementById('modal-income-title').innerHTML = '<i class="fa-solid fa-sack-dollar"></i> Adicionar Entrada';
   ['inc-name','inc-value','inc-obs'].forEach(id => document.getElementById(id).value = '');
-  openModal('modal-income');
+  marcaEdicao('modal-income', false); openModal('modal-income');
 }
 function closeIncomeModal() { editingIncomeId = null; closeModal('modal-income'); }
 
@@ -2095,7 +2742,7 @@ function editIncome(id) {
   document.getElementById('inc-name').value = inc.name;
   setMoneyValue('inc-value', inc.value);
   document.getElementById('inc-obs').value = inc.obs || '';
-  openModal('modal-income');
+  marcaEdicao('modal-income', true); openModal('modal-income');
 }
 
 function saveIncome() {
@@ -2118,6 +2765,8 @@ function saveIncome() {
       if (diff !== 0) edits.push({ diff, ts: Date.now() });
 
       month.income[idx] = { ...oldObj, name, value, obs, edits, updatedAt: Date.now() };
+      aprendeRegra(oldObj, name, '');
+      if (oldObj.banco) juntaSeRepetido(month.income, month.income[idx], ['value']);
     }
   } else {
     const now = Date.now();
@@ -2192,7 +2841,8 @@ if (data.months.length) currentMonth = data.months[data.months.length-1].id;
 renderAll();
 
 /* puxa do servidor e passa a ouvir (volta de aba, reconexão) */
-sync.iniciar();
+sync.iniciar().then(() => rodaBanco());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => rodaBanco(), 3000); });
 
 </script>
 
