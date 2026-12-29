@@ -740,11 +740,14 @@
       <div class="form-row two-uneven" style="align-items:end">
         <div class="form-group" style="margin-bottom:0">
           <label class="form-label">A partir de</label>
-          <input class="form-control" type="date" id="banco-desde" onchange="mudaDesdeBanco(this.value)">
+          <input class="form-control" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" id="banco-desde" oninput="mascaraData(this)" onchange="mudaDesdeBanco(this.value)">
         </div>
         <button class="btn btn-ghost" onclick="rodaBanco(true)" title="Buscar agora" style="justify-content:center"><i class="fa-solid fa-rotate"></i></button>
       </div>
-      <div id="banco-status" style="font-size:12px; margin-top:8px"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px">
+        <div id="banco-status" style="font-size:12px"></div>
+        <button class="btn btn-danger btn-sm" id="banco-desfazer" onclick="desfazBancoBotao()"><i class="fa-solid fa-rotate-left"></i> Tirar o que veio do banco</button>
+      </div>
     </div>
 
     <div class="modal-actions">
@@ -2353,62 +2356,102 @@ function lancaTransacao(t) {
   const categoryId = regra.categoryId || '';
   const v = Number(t.valor) || 0;
   const now = Date.now();
-  const marca = item => {
+  const r2 = x => Math.round(x * 100) / 100;
+  const igual = (a, c) => Math.abs(a - c) < 0.005;
+  // guarda o que veio do banco em cada linha, pra dar pra desfazer
+  const marca = (item, vinculo, criado) => {
     item.banco = item.banco || { chaves: [] };
+    item.banco.txs = item.banco.txs || [];
+    if (criado) item.banco.criado = true;
     if (!item.banco.chaves.includes(chave)) item.banco.chaves.push(chave);
+    item.banco.txs.push({ id: t.id, v, vinculo: !!vinculo });
+  };
+  const jaDoBanco = item => ((item.banco && item.banco.txs) || []).reduce((s, x) => s + x.v, 0);
+  // valor lançado à mão que ainda não foi casado com nada do banco
+  const soltoManual = (item, campo) => r2((Number(item[campo]) || 0) - jaDoBanco(item));
+  const ensina = item => { if (!b.regras[chave]) b.regras[chave] = { nome: semParcela(item.name), categoryId: item.categoryId || '' }; };
+  const soma = (item, campo) => {
+    item[campo] = r2((Number(item[campo]) || 0) + v);
+    (item.edits = item.edits || []).push({ diff: v, ts: now });
+    item.updatedAt = now;
   };
 
   const cartaoId = cartao ? cartao.id : '';
   if ((t.tipo === 'guardar' || t.tipo === 'resgatar') && caixinhas().length) {
     const cx = caixinhas().find(c => c.id === regra.caixinhaId) || caixinhas()[0];
-    (cx.movs = cx.movs || []).push({ id: genId(), ts: new Date(t.data + 'T12:00:00').getTime() || now, valor: t.tipo === 'guardar' ? v : -v, mesId: month.id, banco: true, obs: nome });
+    (cx.movs = cx.movs || []).push({ id: genId(), ts: new Date(t.data + 'T12:00:00').getTime() || now, valor: t.tipo === 'guardar' ? v : -v, mesId: month.id, banco: true, tx: t.id, obs: nome });
     return true;
   }
   if (t.tipo === 'guardar') t = { ...t, tipo: 'pix' };
   if (t.tipo === 'resgatar') t = { ...t, tipo: 'entrada' };
 
   if (t.tipo === 'cartao') {
+    const doCartao = e => !e.refund && (!e.cartaoId || !getCartao(e.cartaoId) || e.cartaoId === cartaoId);
     const linha = t.parcela ? `${nome} (${t.parcela[0]}/${t.parcela[1]})` : nome;
-    let exp = month.expenses.find(e => !e.refund && e.name.toLowerCase() === linha.toLowerCase() && (!e.cartaoId || !getCartao(e.cartaoId) || e.cartaoId === cartaoId));
-    if (exp) {
-      if (!getCartao(exp.cartaoId) && cartaoId) exp.cartaoId = cartaoId;
-      exp.actual = Math.round(((Number(exp.actual) || 0) + v) * 100) / 100;
-      exp.future = Math.max(Number(exp.future) || 0, exp.actual);
-      (exp.edits = exp.edits || []).push({ diff: v, ts: now });
-      exp.updatedAt = now;
-    } else {
-      exp = { id: genId(), name: linha, categoryId, cartaoId, estimated: 0, future: v, actual: v, obs: '', ts: now, updatedAt: now };
-      month.expenses.push(exp);
+    // 1) já lançado à mão com o mesmo valor: só vincula
+    let exp = month.expenses.find(e => doCartao(e) && igual(soltoManual(e, 'actual'), v));
+    if (exp) { marca(exp, true); ensina(exp); }
+    else {
+      // 2) previsto e ainda não caiu (Futuro − Real = valor): soma no Real
+      exp = month.expenses.find(e => doCartao(e) && igual(r2((Number(e.future) || 0) - (Number(e.actual) || 0)), v))
+         || month.expenses.find(e => doCartao(e) && e.name.toLowerCase() === linha.toLowerCase());
+      if (exp) {
+        soma(exp, 'actual');
+        exp.future = Math.max(Number(exp.future) || 0, exp.actual);
+        ensina(exp);
+        marca(exp);
+      } else {
+        exp = { id: genId(), name: linha, categoryId, cartaoId, estimated: 0, future: v, actual: v, obs: '', ts: now, updatedAt: now };
+        month.expenses.push(exp);
+        marca(exp, false, true);
+      }
     }
-    marca(exp);
+    if (!getCartao(exp.cartaoId) && cartaoId) exp.cartaoId = cartaoId;
   } else if (t.tipo === 'estorno') {
     const exp = { id: genId(), refund: true, name: nome, categoryId, cartaoId, estimated: 0, future: -v, actual: -v, obs: '', ts: now, updatedAt: now };
-    marca(exp);
     month.expenses.push(exp);
-  } else if (t.tipo === 'pix') {
-    let p = month.pix.find(x => x.name.toLowerCase() === nome.toLowerCase());
-    if (p) {
-      p.value = Math.round(((Number(p.value) || 0) + v) * 100) / 100;
-      (p.edits = p.edits || []).push({ diff: v, ts: now });
-      p.updatedAt = now;
-    } else {
-      p = { id: genId(), name: nome, categoryId, value: v, obs: '', isFixed: false, ts: now, updatedAt: now };
-      month.pix.push(p);
+    marca(exp, false, true);
+    exp.banco.txs[exp.banco.txs.length - 1].v = -v;
+  } else {
+    const lista = t.tipo === 'pix' ? month.pix : month.income;
+    let item = lista.find(x => igual(soltoManual(x, 'value'), v));
+    if (item) { marca(item, true); ensina(item); }
+    else {
+      item = lista.find(x => x.name.toLowerCase() === nome.toLowerCase());
+      if (item) { soma(item, 'value'); marca(item); }
+      else {
+        item = t.tipo === 'pix'
+          ? { id: genId(), name: nome, categoryId, value: v, obs: '', isFixed: false, ts: now, updatedAt: now }
+          : { id: genId(), name: nome, value: v, obs: '', ts: now, updatedAt: now };
+        lista.push(item);
+        marca(item, false, true);
+      }
     }
-    marca(p);
-  } else if (t.tipo === 'entrada') {
-    let inc = month.income.find(x => x.name.toLowerCase() === nome.toLowerCase());
-    if (inc) {
-      inc.value = Math.round(((Number(inc.value) || 0) + v) * 100) / 100;
-      (inc.edits = inc.edits || []).push({ diff: v, ts: now });
-      inc.updatedAt = now;
-    } else {
-      inc = { id: genId(), name: nome, value: v, obs: '', ts: now, updatedAt: now };
-      month.income.push(inc);
-    }
-    marca(inc);
   }
   return true;
+}
+
+// Tira tudo que veio do banco: o que foi só vinculado volta a ser manual,
+// o que foi somado é subtraído e as linhas criadas pelo banco somem.
+function desfazBanco() {
+  const r2 = x => Math.round(x * 100) / 100;
+  data.months.forEach(m => {
+    const limpa = (lista, campo) => lista.filter(item => {
+      if (!item.banco) return true;
+      const somado = (item.banco.txs || []).filter(x => !x.vinculo).reduce((s, x) => s + x.v, 0);
+      item[campo] = r2((Number(item[campo]) || 0) - somado);
+      if (campo === 'actual' && !item.refund) item.future = Math.max(r2((Number(item.future) || 0) - (item.banco.criado ? somado : 0)), 0);
+      const criado = item.banco.criado;
+      delete item.banco;
+      return !(criado && Math.abs(Number(item[campo]) || 0) < 0.005);
+    });
+    m.expenses = limpa(m.expenses, 'actual');
+    m.pix = limpa(m.pix || [], 'value');
+    m.income = limpa(m.income, 'value');
+  });
+  caixinhas().forEach(c => { c.movs = (c.movs || []).filter(x => !x.banco); });
+  const b = bancoEstado();
+  b.vistos = {}; b.espera = []; b.ultimaBusca = null; b.erro = '';
 }
 
 // Chamado ao salvar a edição de uma linha que veio do banco
@@ -2482,8 +2525,8 @@ function renderBancoAjustes() {
   if (!el) return;
   const b = bancoEstado();
   document.getElementById('banco-ativo').checked = !!b.ativo;
-  document.getElementById('banco-desde').value = b.desde || new Date().toISOString().slice(0, 10);
-  document.getElementById('banco-desde').disabled = !!b.ultimaBusca;
+  document.getElementById('banco-desde').value = dataBR(b.desde || hojeISO());
+  document.getElementById('banco-desfazer').style.display = b.ultimaBusca ? '' : 'none';
   let txt = '';
   if (!sync.ativo()) txt = 'Sincronia desligada';
   else if (b.erro) txt = b.erro;
@@ -2496,16 +2539,54 @@ function renderBancoAjustes() {
 function ligaBanco(on) {
   const b = bancoEstado();
   b.ativo = on;
-  if (on && !b.ultimaBusca) b.desde = document.getElementById('banco-desde').value || new Date().toISOString().slice(0, 10);
+  if (on && !b.ultimaBusca) {
+    b.desde = dataISO(document.getElementById('banco-desde').value) || hojeISO();
+    if ((new Date(hojeISO()) - new Date(b.desde)) / 864e5 > 7 &&
+        !confirm('Puxar tudo desde ' + dataBR(b.desde) + '?')) {
+      b.ativo = false; renderBancoAjustes(); return;
+    }
+  }
   save();
   renderBancoAjustes();
   if (on) rodaBanco(true);
 }
 
+function hojeISO() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function dataBR(iso) { const [a, m, d] = String(iso).split('-'); return d && m && a ? `${d}/${m}/${a}` : ''; }
+function dataISO(br) {
+  const m = String(br).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) return '';
+  const d = new Date(+m[3], +m[2] - 1, +m[1]);
+  return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1 ? `${m[3]}-${m[2]}-${m[1]}` : '';
+}
+function mascaraData(el) {
+  const n = el.value.replace(/\D/g, '').slice(0, 8);
+  el.value = n.length > 4 ? `${n.slice(0, 2)}/${n.slice(2, 4)}/${n.slice(4)}` : n.length > 2 ? `${n.slice(0, 2)}/${n.slice(2)}` : n;
+}
 function mudaDesdeBanco(v) {
   const b = bancoEstado();
-  if (b.ultimaBusca) return;
-  b.desde = v; save();
+  const iso = dataISO(v);
+  if (!iso || iso === b.desde) return;
+  if (b.ultimaBusca) {
+    if (!confirm('Tirar o que veio do banco e puxar de novo desde ' + dataBR(iso) + '?')) { renderBancoAjustes(); return; }
+    desfazBanco();
+    b.desde = iso;
+    save(); renderAll(); renderBancoAjustes();
+    if (b.ativo) rodaBanco(true);
+    return;
+  }
+  b.desde = iso; save();
+}
+
+function desfazBancoBotao() {
+  if (!confirm('Tirar tudo que veio do banco?')) return;
+  const b = bancoEstado();
+  desfazBanco();
+  b.ativo = false;
+  save(); renderAll(); renderBancoAjustes();
 }
 
 // ===== GASTOS FATURAS =====
