@@ -613,6 +613,16 @@
   .regra.dois { grid-template-columns: 1fr 30px; }
   .regra .form-control { padding: 7px 9px; font-size: 13px; }
   #regras-lista, #regras-tipos { max-height: 42vh; overflow-y: auto; }
+
+  /* pop-up do app */
+  .pop-fundo { position: fixed; inset: 0; background: rgba(0,0,0,.6); backdrop-filter: blur(3px); z-index: 500; display: flex; align-items: center; justify-content: center; padding: 20px; animation: popin .12s ease; }
+  .pop { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 20px; width: 100%; max-width: 360px; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+  .pop-msg { font-size: 15px; line-height: 1.45; margin-bottom: 18px; white-space: pre-line; }
+  .pop-campo { margin: -6px 0 16px; font-size: 16px; }
+  .pop-acoes { display: flex; justify-content: flex-end; gap: 8px; }
+  .pop-acoes .btn { min-width: 96px; justify-content: center; padding: 10px 16px; }
+  .btn-perigo { background: var(--danger); color: #fff; border-color: var(--danger); }
+  @keyframes popin { from { opacity: 0; } to { opacity: 1; } }
 </style>
 </head>
 <body>
@@ -1476,7 +1486,7 @@ function renderCatList() {
 function saveCategory() {
   const name = document.getElementById('cat-name-input').value.trim();
   const color = document.getElementById('cat-color-input').value;
-  if (!name) return alert('Dê um nome para a categoria!');
+  if (!name) return aviso('Dê um nome para a categoria!');
 
   if (editingCatId) {
     const idx = data.categories.findIndex(c => c.id === editingCatId);
@@ -1500,8 +1510,8 @@ function editCategory(id) {
   document.getElementById('btn-save-cat').innerHTML = '<i class="fa-solid fa-check"></i> Atualizar';
 }
 
-function deleteCategory(id) {
-  if(!confirm('Deletar essa categoria? Itens antigos serão marcados como Outros.')) return;
+async function deleteCategory(id) {
+  if(!await perguntar('Deletar essa categoria? Itens antigos serão marcados como Outros.')) return;
   data.categories = data.categories.filter(c => c.id !== id);
   save(); renderCatList();
 }
@@ -1751,10 +1761,10 @@ function saveQuickAdd() {
 }
 
 // ===== EDITAR DIA FECHAMENTO =====
-function editClosingDay(monthId) {
+async function editClosingDay(monthId) {
   const m = data.months.find(x => x.id === monthId);
   if(!m) return;
-  const newDay = prompt(`Qual o dia de fechamento da fatura de ${m.name}?`, m.closingDay || 29);
+  const newDay = await pedir(`Qual o dia de fechamento da fatura de ${m.name}?`, m.closingDay || 29);
   
   if(newDay !== null && !isNaN(newDay) && newDay > 0 && newDay <= 31) {
     m.closingDay = parseInt(newDay);
@@ -2076,7 +2086,7 @@ function renderCoresCartao(sel) {
 function escolheCorCartao(c) { document.getElementById('car-cor').value = c; renderCoresCartao(c); }
 function saveCartao() {
   const nome = document.getElementById('car-nome').value.trim();
-  if (!nome) return alert('Dá um nome pro cartão!');
+  if (!nome) return aviso('Dá um nome pro cartão!');
   const final = document.getElementById('car-final').value.replace(/\D/g, '').slice(-4);
   const fechamento = parseInt(document.getElementById('car-fecha').value) || null;
   const cor = document.getElementById('car-cor').value;
@@ -2084,8 +2094,8 @@ function saveCartao() {
   else cartoes().push({ id: genId(), nome, final, fechamento, cor });
   save(); closeModal('modal-cartao'); renderAll();
 }
-function deleteCartao() {
-  if (!editingCartaoId || !confirm('Apagar esse cartão? Os gastos dele ficam em "Sem cartão".')) return;
+async function deleteCartao() {
+  if (!editingCartaoId || !await perguntar('Apagar esse cartão? Os gastos dele ficam em "Sem cartão".')) return;
   data.cartoes = cartoes().filter(c => c.id !== editingCartaoId);
   if (cartaoFiltro === editingCartaoId) cartaoFiltro = null;
   save(); closeModal('modal-cartao'); renderAll();
@@ -2113,14 +2123,14 @@ function openCaixinhaEdit(id) {
 }
 function saveCaixinhaEdit() {
   const nome = document.getElementById('cx-nome').value.trim();
-  if (!nome) return alert('Dá um nome pra caixinha!');
+  if (!nome) return aviso('Dá um nome pra caixinha!');
   const meta = getMoneyValue('cx-meta'), inicial = getMoneyValue('cx-inicial'), cor = document.getElementById('cx-cor').value;
   if (editingCaixinhaId) Object.assign(caixinhas().find(x => x.id === editingCaixinhaId), { nome, meta, inicial, cor });
   else caixinhas().push({ id: genId(), nome, meta, inicial, cor, movs: [] });
   save(); closeModal('modal-caixa-edit'); renderAll();
 }
-function deleteCaixinha() {
-  if (!editingCaixinhaId || !confirm('Apagar essa caixinha e o histórico dela?')) return;
+async function deleteCaixinha() {
+  if (!editingCaixinhaId || !await perguntar('Apagar essa caixinha e o histórico dela?')) return;
   data.caixinhas = caixinhas().filter(c => c.id !== editingCaixinhaId);
   save(); closeModal('modal-caixa-edit'); renderAll();
 }
@@ -2157,9 +2167,9 @@ function movCaixinha(sinalMov) {
   setMoneyValue('cx-valor', '');
   save(); renderCaixinha(); renderAll();
 }
-function apagaMov(id, ev) {
+async function apagaMov(id, ev) {
   const c = caixinhas().find(x => x.id === caixinhaAberta);
-  if (!c || (!(ev && ev.shiftKey) && !confirm('Apagar esse movimento?'))) return;
+  if (!c || (!(ev && ev.shiftKey) && !await perguntar('Apagar esse movimento?'))) return;
   c.movs = c.movs.filter(m => m.id !== id);
   save(); renderCaixinha(); renderAll();
 }
@@ -2264,13 +2274,13 @@ function renderLog(month) {
   }).join('');
 }
 
-function deleteLogItem(method, id, editTs, ev) {
+async function deleteLogItem(method, id, editTs, ev) {
   const isAjuste = editTs !== null;
   const mensagem = isAjuste 
     ? 'Apagar esse ajuste do histórico? (Isso limpará este registro, mas não mudará o valor final da despesa atual)' 
     : 'Apagar este item completamente de todos os registros do mês?';
     
-  if (!(ev && ev.shiftKey) && !confirm(mensagem)) return;
+  if (!(ev && ev.shiftKey) && !await perguntar(mensagem)) return;
   
   const month = data.months.find(m => m.id === currentMonth);
   
@@ -2318,7 +2328,7 @@ document.querySelectorAll('.modal-overlay').forEach(el => {
 function createMonth() {
   const name = document.getElementById('new-month-name').value.trim();
   const closingDay = parseInt(document.getElementById('new-month-closing').value) || 29;
-  if (!name) { alert('Coloca o nome do mês!'); return; }
+  if (!name) { aviso('Coloca o nome do mês!'); return; }
   
   const newMonth = { id: genId(), name, closingDay, expenses: [], pix: [], income: [] };
   const clone = document.getElementById('clone-last').checked;
@@ -2649,13 +2659,13 @@ function renderBancoAjustes() {
   el.style.color = b.erro ? 'var(--danger)' : 'var(--muted)';
 }
 
-function ligaBanco(on) {
+async function ligaBanco(on) {
   const b = bancoEstado();
   b.ativo = on;
   if (on && !b.ultimaBusca) {
     b.desde = dataISO(document.getElementById('banco-desde').value) || hojeISO();
     if ((new Date(hojeISO()) - new Date(b.desde)) / 864e5 > 7 &&
-        !confirm('Puxar tudo desde ' + dataBR(b.desde) + '?')) {
+        !await perguntar('Puxar tudo desde ' + dataBR(b.desde) + '?')) {
       b.ativo = false; renderBancoAjustes(); return;
     }
   }
@@ -2679,12 +2689,16 @@ function mascaraData(el) {
   const n = el.value.replace(/\D/g, '').slice(0, 8);
   el.value = n.length > 4 ? `${n.slice(0, 2)}/${n.slice(2, 4)}/${n.slice(4)}` : n.length > 2 ? `${n.slice(0, 2)}/${n.slice(2)}` : n;
 }
-function mudaDesdeBanco(v) {
+let mudandoData = false;
+async function mudaDesdeBanco(v) {
   const b = bancoEstado();
   const iso = dataISO(v);
-  if (!iso || iso === b.desde) return;
+  if (!iso || iso === b.desde || mudandoData) return;
   if (b.ultimaBusca) {
-    if (!confirm('Tirar o que veio do banco e puxar de novo desde ' + dataBR(iso) + '?')) { renderBancoAjustes(); return; }
+    mudandoData = true;
+    const ok = await perguntar('Tirar o que veio do banco e puxar de novo desde ' + dataBR(iso) + '?');
+    mudandoData = false;
+    if (!ok) { renderBancoAjustes(); return; }
     desfazBanco();
     b.desde = iso;
     save(); renderAll(); renderBancoAjustes();
@@ -2694,8 +2708,8 @@ function mudaDesdeBanco(v) {
   b.desde = iso; save();
 }
 
-function desfazBancoBotao() {
-  if (!confirm('Tirar tudo que veio do banco?')) return;
+async function desfazBancoBotao() {
+  if (!await perguntar('Tirar tudo que veio do banco?')) return;
   const b = bancoEstado();
   desfazBanco();
   b.ativo = false;
@@ -2807,6 +2821,39 @@ function mudaRegra(k, campo, v) { const b = bancoEstado(); if (b.regras[k]) { b.
 function apagaRegra(k) { delete bancoEstado().regras[k]; save(); openRegras(); }
 function mudaTipo(t, v) { const b = bancoEstado(); b.porTipo = b.porTipo || {}; if (v) b.porTipo[t] = v; else delete b.porTipo[t]; save(); openRegras(); }
 
+// ===== POP-UP DO APP (no lugar de alert/confirm/prompt do navegador) =====
+function popup({ msg, ok = 'OK', cancelar = 'Cancelar', perigo = false, campo = null }) {
+  return new Promise(res => {
+    const ov = document.createElement('div');
+    ov.className = 'pop-fundo';
+    ov.innerHTML = `<div class="pop">
+      <div class="pop-msg"></div>
+      ${campo !== null ? '<input class="form-control pop-campo" inputmode="numeric">' : ''}
+      <div class="pop-acoes">
+        ${cancelar ? `<button class="btn btn-ghost pop-nao">${cancelar}</button>` : ''}
+        <button class="btn ${perigo ? 'btn-perigo' : 'btn-primary'} pop-sim">${ok}</button>
+      </div></div>`;
+    ov.querySelector('.pop-msg').textContent = msg;
+    const inp = ov.querySelector('.pop-campo');
+    if (inp) inp.value = campo;
+    const fim = v => { document.removeEventListener('keydown', tecla, true); ov.remove(); res(v); };
+    const tecla = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fim(campo !== null ? null : false); }
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); fim(inp ? inp.value : true); }
+    };
+    ov.querySelector('.pop-sim').onclick = () => fim(inp ? inp.value : true);
+    const nao = ov.querySelector('.pop-nao');
+    if (nao) nao.onclick = () => fim(campo !== null ? null : false);
+    ov.onclick = e => { if (e.target === ov) fim(campo !== null ? null : false); };
+    document.addEventListener('keydown', tecla, true);
+    document.body.appendChild(ov);
+    setTimeout(() => (inp || ov.querySelector('.pop-sim')).focus(), 30);
+  });
+}
+const perguntar = msg => popup({ msg, ok: /^(excluir|apagar|deletar|tirar)/i.test(msg) ? 'Excluir' : 'Confirmar', perigo: /^(excluir|apagar|deletar|tirar)/i.test(msg) });
+const aviso = msg => { popup({ msg, cancelar: '' }); };
+const pedir = (msg, valor) => popup({ msg, ok: 'Salvar', campo: valor == null ? '' : String(valor) });
+
 // ===== GASTOS FATURAS =====
 function openExpenseModal() {
   editingExpenseId = null;
@@ -2862,7 +2909,7 @@ function saveExpense() {
   const actual = getMoneyValue('exp-actual');
   const obs = document.getElementById('exp-obs').value.trim();
   const cartaoId = document.getElementById('exp-cartao').value || '';
-  if (!name) return alert('Coloca a descrição!');
+  if (!name) return aviso('Coloca a descrição!');
 
   if (document.getElementById('exp-is-installment').checked) {
      const atual = document.getElementById('exp-installment-current').value || 1;
@@ -2894,8 +2941,8 @@ function saveExpense() {
   save(); closeExpenseModal(); renderAll();
 }
 
-function deleteExpense(id, ev) {
-  if (!(ev && ev.shiftKey) && !confirm('Excluir esse gasto?')) return;
+async function deleteExpense(id, ev) {
+  if (!(ev && ev.shiftKey) && !await perguntar('Excluir esse gasto?')) return;
   
   const month = data.months.find(m => m.id === currentMonth);
   month.expenses = month.expenses.filter(e => e.id !== id);
@@ -2938,8 +2985,8 @@ function saveRefund() {
   const categoryId = document.getElementById('ref-category').value;
   const value = Math.abs(getMoneyValue('ref-value'));
   const obs = document.getElementById('ref-obs').value.trim();
-  if (!name) return alert('Coloca a descrição!');
-  if (!value) return alert('Coloca o valor do estorno!');
+  if (!name) return aviso('Coloca a descrição!');
+  if (!value) return aviso('Coloca o valor do estorno!');
 
   const month = data.months.find(m => m.id === currentMonth);
   const now = Date.now();
@@ -2990,7 +3037,7 @@ function savePix() {
   const value = getMoneyValue('pix-value');
   const obs = document.getElementById('pix-obs').value.trim();
   const isFixed = document.getElementById('pix-fixed').checked;
-  if (!name) return alert('Coloca a descrição!');
+  if (!name) return aviso('Coloca a descrição!');
 
   const month = data.months.find(m => m.id === currentMonth);
 
@@ -3016,8 +3063,8 @@ function savePix() {
   save(); closePixModal(); renderAll();
 }
 
-function deletePix(id, ev) {
-  if (!(ev && ev.shiftKey) && !confirm('Excluir esse Pix?')) return;
+async function deletePix(id, ev) {
+  if (!(ev && ev.shiftKey) && !await perguntar('Excluir esse Pix?')) return;
   const month = data.months.find(m => m.id === currentMonth);
   month.pix = month.pix.filter(p => p.id !== id);
   save(); renderAll();
@@ -3048,7 +3095,7 @@ function saveIncome() {
   const name = document.getElementById('inc-name').value.trim();
   const value = getMoneyValue('inc-value');
   const obs = document.getElementById('inc-obs').value.trim();
-  if (!name) return alert('Coloca a fonte!');
+  if (!name) return aviso('Coloca a fonte!');
 
   const month = data.months.find(m => m.id === currentMonth);
 
@@ -3073,16 +3120,16 @@ function saveIncome() {
   }
   save(); closeIncomeModal(); renderAll();
 }
-function deleteIncome(id, ev) {
-  if (!(ev && ev.shiftKey) && !confirm('Excluir essa entrada?')) return;
+async function deleteIncome(id, ev) {
+  if (!(ev && ev.shiftKey) && !await perguntar('Excluir essa entrada?')) return;
   const month = data.months.find(m => m.id === currentMonth);
   month.income = month.income.filter(i => i.id !== id);
   save(); renderAll();
 }
 
 // ===== DELETAR MÊS =====
-function deleteMonth(id) {
-  if (!confirm('Deletar esse mês? Não tem volta.')) return;
+async function deleteMonth(id) {
+  if (!await perguntar('Deletar esse mês? Não tem volta.')) return;
   data.months = data.months.filter(m => m.id !== id);
   currentMonth = data.months.length ? data.months[data.months.length-1].id : null;
   save(); renderAll();
@@ -3106,11 +3153,11 @@ function handleImport(event) {
   const file = event.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = e => {
+  reader.onload = async e => {
     try {
       const imported = JSON.parse(e.target.result);
-      if (!imported.months || !Array.isArray(imported.months)) return alert('Arquivo inválido.');
-      if (!confirm(`Importar ${imported.months.length} mês(es)? Os dados atuais serão substituídos.`)) return;
+      if (!imported.months || !Array.isArray(imported.months)) return aviso('Arquivo inválido.');
+      if (!await perguntar(`Importar ${imported.months.length} mês(es)? Os dados atuais serão substituídos.`)) return;
       data = imported;
       
       if (!data.categories) {
@@ -3122,7 +3169,7 @@ function handleImport(event) {
       
       currentMonth = data.months.length ? data.months[data.months.length-1].id : null;
       save(); renderAll();
-    } catch { alert('Erro ao ler o arquivo.'); }
+    } catch { aviso('Erro ao ler o arquivo.'); }
   };
   reader.readAsText(file);
   event.target.value = '';
