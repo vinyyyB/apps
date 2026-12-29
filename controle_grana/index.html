@@ -1950,7 +1950,7 @@ function renderAll() {
         return `<span class="col est">${fmtCurto(s.e)}</span><span class="col fut">${fmtCurto(s.f)}</span><span class="col real">${fmtCurto(s.a)}</span><span class="col-st"></span>`;
       }, e => {
         const cartao = getCartao(e.cartaoId);
-        const sub = [cartoes().length > 1 && !cartaoFiltro && cartao ? cartao.nome : '', e.obs].filter(Boolean).map(h).join(' · ');
+        const sub = [cartoes().length > 1 && !cartaoFiltro && cartao ? cartao.nome : '', datasBanco(e), e.obs].filter(Boolean).map(h).join(' · ');
         const a = num(e.actual), f = num(e.future), est = num(e.estimated);
         if (e.refund) return `
           <div class="linha cols" onclick="editRefund('${e.id}')">
@@ -1973,7 +1973,7 @@ function renderAll() {
     resumo = `<div class="trio"><div><span>Pix e débito</span><b>${fmtCurto(totalPix)}</b></div><div><span>Guardado</span><b>${fmtCurto(guardado)}</b></div></div>`;
     lista = grupos(month.pix, g => `<span class="col real">${fmtCurto(g.reduce((s, p) => s + num(p.value), 0))}</span>`, p => `
         <div class="linha cols um" onclick="editPix('${p.id}')">
-          <div class="linha-txt"><div class="linha-nome">${h(p.name)}${p.isFixed ? ' <i class="fa-solid fa-thumbtack" style="color:#5ca1fc;font-size:10px"></i>' : ''}${marcaBanco(p)}</div>${p.obs ? `<div class="linha-sub">${h(p.obs)}</div>` : ''}</div>
+          <div class="linha-txt"><div class="linha-nome">${h(p.name)}${p.isFixed ? ' <i class="fa-solid fa-thumbtack" style="color:#5ca1fc;font-size:10px"></i>' : ''}${marcaBanco(p)}</div>${subLinha(p)}</div>
           <span class="col real">${fmtCurto(p.value)}</span>
           ${acoes('pix', p, true)}
         </div>`);
@@ -1981,7 +1981,7 @@ function renderAll() {
     resumo = `<div class="trio"><div><span>Entradas</span><b class="pos">${fmtCurto(totalIncome)}</b></div></div>`;
     lista = month.income.map(i => `
         <div class="linha cols um" onclick="editIncome('${i.id}')">
-          <div class="linha-txt"><div class="linha-nome">${h(i.name)}${marcaBanco(i)}</div>${i.obs ? `<div class="linha-sub">${h(i.obs)}</div>` : ''}</div>
+          <div class="linha-txt"><div class="linha-nome">${h(i.name)}${marcaBanco(i)}</div>${subLinha(i)}</div>
           <span class="col real pos">+ ${fmtCurto(i.value)}</span>
           ${acoes('income', i, false)}
         </div>`).join('');
@@ -2474,7 +2474,7 @@ function lancaTransacao(t) {
     if (criado) item.banco.criado = true;
     if (!item.banco.chaves.includes(chave)) item.banco.chaves.push(chave);
     if (t.categoria) { item.banco.tipos = item.banco.tipos || []; if (!item.banco.tipos.includes(t.categoria)) item.banco.tipos.push(t.categoria); }
-    item.banco.txs.push({ id: t.id, v, vinculo: !!vinculo });
+    item.banco.txs.push({ id: t.id, v, vinculo: !!vinculo, d: t.data });
   };
   const jaDoBanco = item => ((item.banco && item.banco.txs) || []).reduce((s, x) => s + x.v, 0);
   // valor lançado à mão que ainda não foi casado com nada do banco
@@ -2700,6 +2700,21 @@ function desfazBancoBotao() {
   desfazBanco();
   b.ativo = false;
   save(); renderAll(); renderBancoAjustes();
+}
+
+// Dia(s) em que caiu no banco: "23/12", "20/12, 23/12" ou "20/12 a 27/12 (5)"
+function datasBanco(item) {
+  if (!item.banco || !item.banco.txs) return '';
+  const vistos = bancoEstado().vistos;
+  const ds = [...new Set(item.banco.txs.map(x => x.d || vistos[x.id]).filter(Boolean))].sort();
+  const f = d => d.slice(8, 10) + '/' + d.slice(5, 7);
+  if (!ds.length) return '';
+  if (ds.length <= 3) return ds.map(f).join(', ');
+  return f(ds[0]) + ' a ' + f(ds[ds.length - 1]) + ' (' + ds.length + ')';
+}
+function subLinha(item) {
+  const sub = [datasBanco(item), item.obs].filter(Boolean).map(h).join(' · ');
+  return sub ? `<div class="linha-sub">${sub}</div>` : '';
 }
 
 // ===== GRUPOS, VINCULAR E REGRAS =====
