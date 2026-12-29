@@ -451,6 +451,9 @@
   .seta { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.2); font-size: 12px; flex: 0 0 auto; }
 
   .bloco-titulo { font-size: 14px; font-weight: 700; margin: 20px 2px 10px; }
+  .bloco-titulo.clicavel { display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; padding: 4px 2px; }
+  .bloco-titulo.clicavel i { font-size: 12px; color: var(--muted); transition: transform .2s; margin-right: 10px; }
+  .bloco-titulo.clicavel.fechado i { transform: rotate(-90deg); }
   .carrossel { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -12px; padding: 0 12px 4px; scrollbar-width: none; }
   .carrossel::-webkit-scrollbar { display: none; }
   @media (min-width: 960px) { .carrossel { margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; } .carrossel > * { min-width: 0; } .cartao.novo, .caixa.novo { min-height: 64px; height: auto; flex-direction: row; } .caixa.novo { min-height: 64px; } }
@@ -645,6 +648,12 @@
   .padrao-mes { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 14px 16px 0; }
   .padrao-mes .form-control, .padrao-mes .form-control:focus { padding: 8px 6px; font-size: 14px !important; min-width: 0; }
   .padrao-mes .btn { font-size: 12px; padding: 8px 10px; white-space: nowrap; }
+
+  .selo-fatura { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 6px 11px; border-radius: 99px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.12); color: #fff; font: 600 12px var(--sans); cursor: pointer; }
+  .selo-fatura .lapis { font-size: 9px; opacity: .7; }
+  .selo-fatura.aberta i:first-child { color: #5ff0c8; }
+  .selo-fatura.hoje { background: rgba(255,181,71,.22); border-color: rgba(255,181,71,.6); }
+  .selo-fatura.fechada { background: rgba(255,77,106,.22); border-color: rgba(255,77,106,.6); }
 </style>
 </head>
 <body>
@@ -718,10 +727,6 @@
       <div class="form-group">
         <label class="form-label">Final</label>
         <input class="form-control" id="car-final" type="text" inputmode="numeric" maxlength="4" placeholder="1234">
-      </div>
-      <div class="form-group">
-        <label class="form-label">Dia que fecha</label>
-        <input class="form-control" id="car-fecha" type="number" min="1" max="31" placeholder="do mês">
       </div>
     </div>
     <div class="form-group">
@@ -913,10 +918,6 @@
       <div class="form-group" style="flex: 2;">
         <label class="form-label">Nome do mês</label>
         <input class="form-control" id="new-month-name" type="text" placeholder="ex: Agosto 2026">
-      </div>
-      <div class="form-group" style="flex: 1;">
-        <label class="form-label">Dia que fecha</label>
-        <input class="form-control" id="new-month-closing" type="number" min="1" max="31" value="29">
       </div>
     </div>
 	<div class="form-group">
@@ -1802,16 +1803,20 @@ function saveQuickAdd() {
 }
 
 // ===== EDITAR DIA FECHAMENTO =====
-async function editClosingDay(monthId) {
-  const m = data.months.find(x => x.id === monthId);
-  if(!m) return;
-  const newDay = await pedir(`Qual o dia de fechamento da fatura de ${m.name}?`, m.closingDay || 29);
-  
-  if(newDay !== null && !isNaN(newDay) && newDay > 0 && newDay <= 31) {
-    m.closingDay = parseInt(newDay);
-    save();
-    renderAll();
-  }
+// Um dia só, pra todos os meses e cartões.
+function diaFechamento() {
+  if (data.diaFechamento) return data.diaFechamento;
+  const ult = data.months[data.months.length - 1];
+  return (ult && ult.closingDay) || 29;
+}
+async function editClosingDay() {
+  const novo = await pedir('Dia que a fatura fecha', diaFechamento());
+  const n = parseInt(novo);
+  if (novo === null || !(n >= 1 && n <= 31)) return;
+  data.diaFechamento = n;
+  data.months.forEach(m => { m.closingDay = n; });
+  cartoes().forEach(c => { delete c.fechamento; });
+  save(); renderAll();
 }
 
 // ===== TELA PRINCIPAL (cara de app de banco) =====
@@ -1837,20 +1842,29 @@ function guardadoNoMes(month) {
 
 const CORES_CARTAO = ['#f5c400', '#7c5cfc', '#e8455f', '#1f9e7a', '#2f6fdb', '#2b2f3a', '#ff7a1a'];
 
-function diasParaFechar(month, dia) {
-  const f = fechamentoDe(month, dia);
+function diasParaFechar(month) {
+  const f = fechamentoDe(month);
   if (!f) return null;
   const now = new Date();
   const hoje = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.ceil((f.fecha - hoje) / 864e5);
 }
-function textoFechamento(month, dia) {
-  const d = diasParaFechar(month, dia);
-  const n = dia || month.closingDay || 29;
+function textoFechamento(month) {
+  const d = diasParaFechar(month);
+  const n = diaFechamento();
   if (d === null) return 'Fecha dia ' + n;
   if (d > 0) return 'Fecha em ' + d + (d > 1 ? ' dias' : ' dia');
   if (d === 0) return 'Fecha hoje';
   return 'Fechada';
+}
+
+function seloFatura(month) {
+  const d = diasParaFechar(month), n = diaFechamento();
+  let cls = 'neutro', ic = 'fa-calendar-day', txt = 'Fatura fecha dia ' + n;
+  if (d !== null && d > 0) { cls = 'aberta'; ic = 'fa-lock-open'; txt = `Fatura aberta · fecha em ${d} dia${d > 1 ? 's' : ''} · dia ${n}`; }
+  else if (d === 0) { cls = 'hoje'; ic = 'fa-clock'; txt = `Fatura fecha hoje · dia ${n}`; }
+  else if (d !== null) { cls = 'fechada'; ic = 'fa-lock'; txt = `Fatura fechada · dia ${n}`; }
+  return `<button class="selo-fatura ${cls}" onclick="editClosingDay()"><i class="fa-solid ${ic}"></i> ${txt} <i class="fa-solid fa-pen lapis"></i></button>`;
 }
 
 function corTexto(hex) {
@@ -1907,7 +1921,7 @@ function renderAll() {
       <div class="cartao${ativo ? ' ativo' : ''}" style="background:linear-gradient(135deg, ${c.cor}, ${c.cor}cc); color:${corTexto(c.cor)}" onclick="filtraCartao('${c.id}')">
         <div class="cartao-topo"><span>${h(c.nome)}</span><button class="cartao-edit" onclick="event.stopPropagation(); openCartaoModal('${c.id}')"><i class="fa-solid fa-pen"></i></button></div>
         <div class="cartao-valor">${fmtCurto(t.real)}</div>
-        <div class="cartao-rodape"><span>${t.futuro > t.real ? 'Futuro ' + fmtCurto(t.futuro) : textoFechamento(month, c.fechamento)}</span><span>${c.final ? '•••• ' + h(c.final) : ''}</span></div>
+        <div class="cartao-rodape"><span>${t.futuro > t.real ? 'Futuro ' + fmtCurto(t.futuro) : textoFechamento(month)}</span><span>${c.final ? '•••• ' + h(c.final) : ''}</span></div>
       </div>`);
   });
   const semCartao = doCartao('_sem');
@@ -1916,7 +1930,7 @@ function renderAll() {
     const ativo = cartaoFiltro === '_sem';
     tiles.push(`
       <div class="cartao neutro${ativo ? ' ativo' : ''}" onclick="filtraCartao('_sem')">
-        <div class="cartao-topo"><span>${cartoes().length ? 'Sem cartão' : 'Fatura'}</span><button class="cartao-edit" onclick="event.stopPropagation(); editClosingDay('${month.id}')"><i class="fa-solid fa-calendar-day"></i></button></div>
+        <div class="cartao-topo"><span>${cartoes().length ? 'Sem cartão' : 'Fatura'}</span></div>
         <div class="cartao-valor">${fmtCurto(t.real)}</div>
         <div class="cartao-rodape"><span>${t.futuro > t.real ? 'Futuro ' + fmtCurto(t.futuro) : textoFechamento(month)}</span></div>
       </div>`);
@@ -1981,7 +1995,7 @@ function renderAll() {
       porCat.get(c.name).itens.push(x);
     });
     return [...porCat.values()].sort((a, b) => a.cat.name.localeCompare(b.cat.name)).map(g => {
-      const fechado = gruposFechados.has(abaLista + ':' + g.cat.name);
+      const fechado = !gruposAbertos.has(abaLista + ':' + g.cat.name);
       g.itens.sort((a, b) => (!!a.refund - !!b.refund) || a.name.localeCompare(b.name));
       return `
         <div class="grupo${fechado ? ' fechado' : ''}">
@@ -2055,20 +2069,16 @@ function renderAll() {
           <div class="hero-label">Sobra atual</div>
           <div class="hero-valor ${sobraAtual < 0 ? 'neg' : ''}">${fmtCurto(sobraAtual)}</div>
           <div class="hero-sub">Estimada ${fmtCurto(sobraEstimada)}</div>
+          ${seloFatura(month)}
           <div class="hero-linha">
             <div><span class="seta pos"><i class="fa-solid fa-arrow-down"></i></span><div><small>Entradas</small><b>${fmtCurto(totalIncome)}</b></div></div>
             <div><span class="seta neg"><i class="fa-solid fa-arrow-up"></i></span><div><small>Saídas</small><b>${fmtCurto(saidas)}</b></div></div>
           </div>
         </section>
 
-        <div class="bloco-titulo">Cartões</div>
-        <div class="carrossel">${tiles.join('')}</div>
-
-        <div class="bloco-titulo">Caixinhas</div>
-        <div class="carrossel">${caixas}</div>
-
-        <div class="bloco-titulo">Por categoria</div>
-        <div class="cartao-branco cats">${catsHtml}</div>
+        ${bloco('cartoes', 'Cartões', `<div class="carrossel">${tiles.join('')}</div>`)}
+        ${bloco('caixinhas', 'Caixinhas', `<div class="carrossel">${caixas}</div>`)}
+        ${bloco('cats', 'Por categoria', `<div class="cartao-branco cats">${catsHtml}</div>`)}
       </div>
 
       <div class="col-b">
@@ -2119,7 +2129,6 @@ function openCartaoModal(id) {
   document.getElementById('modal-cartao-title').textContent = c ? 'Editar cartão' : 'Novo cartão';
   document.getElementById('car-nome').value = c ? c.nome : '';
   document.getElementById('car-final').value = c ? (c.final || '') : '';
-  document.getElementById('car-fecha').value = c ? (c.fechamento || '') : '';
   const cor = c ? c.cor : CORES_CARTAO[cartoes().length % CORES_CARTAO.length];
   document.getElementById('car-cor').value = cor;
   renderCoresCartao(cor);
@@ -2135,10 +2144,9 @@ function saveCartao() {
   const nome = document.getElementById('car-nome').value.trim();
   if (!nome) return aviso('Dá um nome pro cartão!');
   const final = document.getElementById('car-final').value.replace(/\D/g, '').slice(-4);
-  const fechamento = parseInt(document.getElementById('car-fecha').value) || null;
   const cor = document.getElementById('car-cor').value;
-  if (editingCartaoId) Object.assign(getCartao(editingCartaoId), { nome, final, fechamento, cor });
-  else cartoes().push({ id: genId(), nome, final, fechamento, cor });
+  if (editingCartaoId) Object.assign(getCartao(editingCartaoId), { nome, final, cor });
+  else cartoes().push({ id: genId(), nome, final, cor });
   save(); closeModal('modal-cartao'); renderAll();
 }
 async function deleteCartao() {
@@ -2375,7 +2383,7 @@ document.querySelectorAll('.modal-overlay').forEach(el => {
 // ===== CRIAR MÊS (COM CLONE DE FIXAS, PARCELAS E ADIADOS) =====
 function createMonth() {
   const name = document.getElementById('new-month-name').value.trim();
-  const closingDay = parseInt(document.getElementById('new-month-closing').value) || 29;
+  const closingDay = diaFechamento();
   if (!name) { aviso('Coloca o nome do mês!'); return; }
   
   const newMonth = { id: genId(), name, closingDay, expenses: [], pix: [], income: [] };
@@ -2465,10 +2473,10 @@ function nomeBonito(nome) {
 function semParcela(nome) { return String(nome).replace(/\s*\(\d+\/\d+\)\s*$/, ''); }
 
 // Data em que a fatura do mês fecha, a partir do nome ("Janeiro 2027")
-function fechamentoDe(m, dia) {
+function fechamentoDe(m) {
   const x = mesAnoDe(m.name);
   if (!x) return null;
-  return { ano: x.ano, mes: x.mes, fecha: new Date(x.ano, x.mes, dia || m.closingDay || 29) };
+  return { ano: x.ano, mes: x.mes, fecha: new Date(x.ano, x.mes, diaFechamento()) };
 }
 
 // Lê "Dezembro 2026", "dezembro 26", "Dez/26", "12/2026"... → { mes: 0-11, ano }
@@ -2538,8 +2546,7 @@ function openNovoMes() {
 }
 
 function mesDaTransacao(t, cartao) {
-  const diaFecha = cartao && cartao.fechamento;
-  const meses = data.months.map(m => ({ m, f: fechamentoDe(m, diaFecha) })).filter(x => x.f);
+  const meses = data.months.map(m => ({ m, f: fechamentoDe(m) })).filter(x => x.f);
   if (!meses.length) return data.months[data.months.length - 1] || null;
   const [a, mo, d] = t.data.split('-').map(Number);
   const dia = new Date(a, mo - 1, d);
@@ -2983,8 +2990,14 @@ function moverTx(destinoId) {
 }
 
 // ===== GRUPOS, VINCULAR E REGRAS =====
-const gruposFechados = new Set();
-function alternaGrupo(k) { gruposFechados.has(k) ? gruposFechados.delete(k) : gruposFechados.add(k); renderAll(); }
+const gruposAbertos = new Set();
+const blocosAbertos = new Set();
+function bloco(k, titulo, corpo) {
+  const aberto = blocosAbertos.has(k);
+  return `<div class="bloco-titulo clicavel${aberto ? '' : ' fechado'}" onclick="alternaBloco('${k}')">${titulo}<i class="fa-solid fa-chevron-down"></i></div>${aberto ? corpo : ''}`;
+}
+function alternaBloco(k) { blocosAbertos.has(k) ? blocosAbertos.delete(k) : blocosAbertos.add(k); renderAll(); }
+function alternaGrupo(k) { gruposAbertos.has(k) ? gruposAbertos.delete(k) : gruposAbertos.add(k); renderAll(); }
 
 let vinculando = null;
 function listaDoTipo(month, tipo) { return tipo === 'expense' ? month.expenses : tipo === 'pix' ? month.pix : month.income; }
