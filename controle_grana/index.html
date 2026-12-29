@@ -641,6 +641,10 @@
   .historico summary { align-items: center; }
   .filtro-ajuste { margin-left: auto; margin-right: 10px; border: 1px solid var(--border); background: transparent; color: var(--muted); border-radius: 99px; padding: 3px 10px; font: 600 11px var(--sans); cursor: pointer; }
   .filtro-ajuste.on { border-color: var(--accent); color: var(--accent); }
+
+  .padrao-mes { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 14px 16px 0; }
+  .padrao-mes .form-control, .padrao-mes .form-control:focus { padding: 8px 6px; font-size: 14px !important; min-width: 0; }
+  .padrao-mes .btn { font-size: 12px; padding: 8px 10px; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -652,13 +656,17 @@
     <button class="btn btn-ghost" onclick="closeSidebar()"><i class="fa-solid fa-xmark"></i></button>
   </div>
   <div class="gaveta-acoes">
-    <button onclick="closeSidebar(); openModal('modal-month')"><i class="fa-solid fa-calendar-plus"></i>Novo mês</button>
+    <button onclick="closeSidebar(); openNovoMes()"><i class="fa-solid fa-calendar-plus"></i>Novo mês</button>
     <button onclick="closeSidebar(); openCatModal()"><i class="fa-solid fa-tags"></i>Categorias</button>
     <button onclick="closeSidebar(); openCartaoModal()"><i class="fa-regular fa-credit-card"></i>Novo cartão</button>
     <button onclick="closeSidebar(); openSettingsModal()"><i class="fa-solid fa-gear"></i>Ajustes e banco</button>
     <button onclick="closeSidebar(); openRegras()"><i class="fa-solid fa-wand-magic-sparkles"></i>Regras do banco</button>
     <button onclick="closeSidebar(); importData()"><i class="fa-solid fa-file-import"></i>Importar</button>
     <button onclick="closeSidebar(); exportData()"><i class="fa-solid fa-file-export"></i>Exportar</button>
+  </div>
+  <div class="padrao-mes">
+    <select class="form-control" id="padrao-mes" onchange="mudaPadraoMes(this.value)"></select>
+    <button class="btn btn-ghost" onclick="padronizaMeses()" title="Renomear todos os meses nesse padrão"><i class="fa-solid fa-wand-magic-sparkles"></i> Aplicar</button>
   </div>
   <div class="sidebar-section-title">Ativos</div>
   <div class="month-list" id="active-months-drawer"></div>
@@ -1694,6 +1702,8 @@ function updateMonthsOrderTabs() {
 }
 
 function renderSidebarDrawer() {
+  const sel = document.getElementById('padrao-mes');
+  if (sel) { sel.innerHTML = Object.entries(PADROES_MES).map(([k, v]) => `<option value="${k}">${v}</option>`).join(''); sel.value = data.padraoMes || 'mes aaaa'; }
   const activeContainer = document.getElementById('active-months-drawer');
   const archivedContainer = document.getElementById('archived-months-drawer');
   
@@ -1707,7 +1717,8 @@ function renderSidebarDrawer() {
     div.style.cursor = 'default';
 
     div.innerHTML = `
-      <span style="flex:1; user-select:none; cursor:pointer" onclick="selectMonthDrawer('${m.id}')">${m.name}</span>
+      <span style="flex:1; user-select:none; cursor:pointer" onclick="selectMonthDrawer('${m.id}')">${h(m.name)}</span>
+      <button class="btn-archive" onclick="renomeiaMes('${m.id}')" title="Renomear"><i class="fa-solid fa-pen"></i></button>
       <button class="btn-archive" onclick="toggleArchive('${m.id}')" title="${m.archived ? 'Desarquivar' : 'Arquivar'}">
         <i class="fa-solid ${m.archived ? 'fa-box-open' : 'fa-box-archive'}"></i>
       </button>
@@ -1862,7 +1873,7 @@ function renderAll() {
 
   if (!data.months.length) {
     if (nomeTopo) nomeTopo.textContent = 'Grana';
-    main.innerHTML = `<div class="vazio-grande"><i class="fa-regular fa-calendar"></i><button class="btn btn-primary" onclick="openModal('modal-month')"><i class="fa-solid fa-plus"></i> Novo mês</button></div>`;
+    main.innerHTML = `<div class="vazio-grande"><i class="fa-regular fa-calendar"></i><button class="btn btn-primary" onclick="openNovoMes()"><i class="fa-solid fa-plus"></i> Novo mês</button></div>`;
     return;
   }
 
@@ -2455,12 +2466,75 @@ function semParcela(nome) { return String(nome).replace(/\s*\(\d+\/\d+\)\s*$/, '
 
 // Data em que a fatura do mês fecha, a partir do nome ("Janeiro 2027")
 function fechamentoDe(m, dia) {
-  const n = (m.name || '').toLowerCase();
-  const i = MONTH_NAMES_PT.findIndex(mn => n.includes(mn));
-  const y = n.match(/(\d{4}|\d{2})\s*$/);
-  if (i < 0 || !y) return null;
-  let ano = parseInt(y[1]); if (ano < 100) ano += 2000;
-  return { ano, mes: i, fecha: new Date(ano, i, dia || m.closingDay || 29) };
+  const x = mesAnoDe(m.name);
+  if (!x) return null;
+  return { ano: x.ano, mes: x.mes, fecha: new Date(x.ano, x.mes, dia || m.closingDay || 29) };
+}
+
+// Lê "Dezembro 2026", "dezembro 26", "Dez/26", "12/2026"... → { mes: 0-11, ano }
+function mesAnoDe(nome) {
+  const n = String(nome || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const cheios = MONTH_NAMES_PT.map(x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+  let mes = cheios.findIndex(x => n.includes(x));
+  if (mes < 0) mes = cheios.findIndex(x => new RegExp('(^|[^a-z])' + x.slice(0, 3) + '([^a-z]|$)').test(n));
+  let ano = null;
+  if (mes < 0) {
+    const num = n.match(/^\s*(\d{1,2})\s*[\/.-]\s*(\d{2}|\d{4})\s*$/) || n.match(/^\s*(\d{4})\s*[\/.-]\s*(\d{1,2})\s*$/);
+    if (!num) return null;
+    if (num[1].length === 4) { ano = +num[1]; mes = +num[2] - 1; } else { mes = +num[1] - 1; ano = +num[2]; }
+    if (mes < 0 || mes > 11) return null;
+  } else {
+    const y = n.match(/(\d{4}|\d{2})\s*$/);
+    if (!y) return null;
+    ano = +y[1];
+  }
+  if (ano < 100) ano += 2000;
+  return { mes, ano };
+}
+
+const PADROES_MES = {
+  'mes aaaa': 'Dezembro 2026',
+  'mes aa': 'Dezembro 26',
+  'mes/aa': 'Dezembro/26',
+  'abv/aa': 'Dez/26',
+  'mm/aaaa': '12/2026'
+};
+function nomeDoMes(mes, ano, padrao) {
+  const cheio = MONTH_NAMES_PT[mes][0].toUpperCase() + MONTH_NAMES_PT[mes].slice(1);
+  const aa = String(ano).slice(-2);
+  switch (padrao || data.padraoMes || 'mes aaaa') {
+    case 'mes aa': return `${cheio} ${aa}`;
+    case 'mes/aa': return `${cheio}/${aa}`;
+    case 'abv/aa': return `${cheio.slice(0, 3)}/${aa}`;
+    case 'mm/aaaa': return `${String(mes + 1).padStart(2, '0')}/${ano}`;
+    default: return `${cheio} ${ano}`;
+  }
+}
+async function renomeiaMes(id) {
+  const m = data.months.find(x => x.id === id);
+  if (!m) return;
+  const novo = await pedir('Nome do mês', m.name);
+  if (novo === null || !novo.trim()) return;
+  m.name = novo.trim();
+  save(); renderAll();
+}
+async function padronizaMeses() {
+  const padrao = document.getElementById('padrao-mes').value;
+  data.padraoMes = padrao;
+  const lidos = data.months.map(m => ({ m, x: mesAnoDe(m.name) }));
+  const sem = lidos.filter(l => !l.x).map(l => l.m.name);
+  if (!await perguntar('Renomear ' + lidos.filter(l => l.x).length + ' meses no formato "' + PADROES_MES[padrao] + '"?' + (sem.length ? '\n\nFicam como estão: ' + sem.join(', ') : ''))) { save(); return; }
+  lidos.forEach(l => { if (l.x) l.m.name = nomeDoMes(l.x.mes, l.x.ano, padrao); });
+  save(); renderAll();
+}
+function mudaPadraoMes(v) { data.padraoMes = v; save(); }
+function openNovoMes() {
+  const ult = data.months.map(m => mesAnoDe(m.name)).filter(Boolean).sort((a, b) => (a.ano - b.ano) || (a.mes - b.mes)).pop();
+  let mes, ano;
+  if (ult) { mes = (ult.mes + 1) % 12; ano = ult.ano + (ult.mes === 11 ? 1 : 0); }
+  else { const d = new Date(); mes = d.getMonth(); ano = d.getFullYear(); }
+  document.getElementById('new-month-name').value = nomeDoMes(mes, ano);
+  openModal('modal-month');
 }
 
 function mesDaTransacao(t, cartao) {
