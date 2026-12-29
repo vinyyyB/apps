@@ -170,6 +170,7 @@ async function buscaBanco(env, desde, criadasDesde) {
             tipo,
             valor: Math.round(valor * 100) / 100,
             nome: nomeDe(t, tipo !== 'entrada'),
+            categoria: t.category || (t.merchant && t.merchant.category) || '',
             parcela: meta.totalInstallments > 1 ? [meta.installmentNumber || 1, meta.totalInstallments] : null,
             vencimento: (meta.billId && vencimentos[meta.billId]) || null,
             ...(cartao ? {
