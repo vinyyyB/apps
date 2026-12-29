@@ -434,7 +434,7 @@
   .painel { display: grid; gap: 16px; }
   .col-a, .col-b { min-width: 0; }
   @media (min-width: 960px) {
-    .painel { grid-template-columns: 400px 1fr; align-items: start; gap: 22px; }
+    .painel { grid-template-columns: 340px 1fr; align-items: start; gap: 20px; }
     main { padding-top: 22px; }
   }
 
@@ -556,6 +556,63 @@
   }
   @keyframes sobe { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
   @media (min-width: 768px) { body { zoom: 1; } }
+  @media (min-width: 1300px) { main { max-width: 1320px; } .painel { grid-template-columns: 380px 1fr; } }
+
+  /* ===== LISTA AGRUPADA POR CATEGORIA ===== */
+  .lista .linha.cols, .grupo-cab, .cols-cab { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 4px 10px; align-items: center; }
+  .lista .linha.cols { padding: 10px 12px 10px 30px; }
+  .lista .linha.cols.um, .grupo-cab.um { grid-template-columns: minmax(0,1fr) auto auto; }
+  .col { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+  .col.est { color: var(--muted); font-weight: 500; }
+  .col.fut { color: var(--warn); font-weight: 500; }
+  .col.real small { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
+  .col.est, .col.fut, .cols-cab { display: none; }
+  .lista .linha.cols > .linha-txt { grid-row: 1; grid-column: 1; }
+  .lista .linha.cols > .col.real { grid-row: 1; grid-column: 2; }
+  .lista .linha.cols > .acoes { grid-row: 1; grid-column: 3; }
+  .lista .linha.cols > .col-st { grid-row: 2; grid-column: 1 / 3; }
+  .col-st:empty { display: none; }
+  .col-st .badge { font-size: 10px; padding: 2px 8px; }
+  .acoes { display: flex; gap: 2px; justify-content: flex-end; }
+  .ac { width: 30px; height: 30px; border-radius: 9px; border: none; background: transparent; color: var(--muted); cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+  .ac:hover { background: var(--surface2); color: var(--text); }
+  .ac.ok { color: var(--ok); }
+  .ac.ruim:hover { color: var(--danger); }
+
+  .grupo + .grupo { border-top: 1px solid var(--border); }
+  .grupo-cab { padding: 11px 12px; background: var(--surface2); cursor: pointer; user-select: none; }
+  .grupo-nome { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; min-width: 0; }
+  .grupo-nome small { color: var(--muted); font-weight: 500; }
+  .grupo-cab .col { font-size: 13px; }
+  .grupo-cab .col-st { display: none; }
+  .grupo-seta { font-size: 11px; color: var(--muted); width: 30px; text-align: center; transition: transform .15s; justify-self: end; }
+  .grupo.fechado .grupo-seta { transform: rotate(-90deg); }
+  .grupo.fechado .grupo-itens { display: none; }
+  .grupo-itens .linha { border-bottom: 1px solid var(--border); }
+  .grupo-itens .linha:last-child { border-bottom: none; }
+
+  @media (min-width: 760px) {
+    .lista .linha.cols, .grupo-cab, .cols-cab { grid-template-columns: minmax(150px,1fr) 96px 96px 96px 118px 92px; }
+    .lista .linha.cols > * { grid-row: auto !important; grid-column: auto !important; }
+    .lista .linha.cols.um, .grupo-cab.um { grid-template-columns: minmax(0,1fr) 120px 96px; }
+    .col.est, .col.fut { display: block; }
+    .so-cel { display: none !important; }
+    .col-st, .grupo-cab .col-st { grid-column: auto; display: block; }
+    .col-st:empty { display: block; }
+    .cols-cab { display: grid; padding: 8px 12px; font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); }
+    .cols-cab span:nth-child(n+2):nth-child(-n+4) { text-align: right; }
+  }
+
+  .vinc-cat { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin: 12px 0 4px; }
+  .vinc-op { display: flex; justify-content: space-between; width: 100%; gap: 10px; padding: 11px 12px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); border-radius: 12px; margin-bottom: 6px; cursor: pointer; font: 500 14px var(--sans); text-align: left; }
+  .vinc-op:hover { border-color: var(--accent); }
+  .vinc-op b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #vinc-lista { max-height: 50vh; overflow-y: auto; }
+  .regra { display: grid; grid-template-columns: 1fr 1fr 30px; gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .regra .regra-loja { grid-column: 1 / -1; font-size: 12px; color: var(--text2); }
+  .regra.dois { grid-template-columns: 1fr 30px; }
+  .regra .form-control { padding: 7px 9px; font-size: 13px; }
+  #regras-lista, #regras-tipos { max-height: 42vh; overflow-y: auto; }
 </style>
 </head>
 <body>
@@ -571,6 +628,7 @@
     <button onclick="closeSidebar(); openCatModal()"><i class="fa-solid fa-tags"></i>Categorias</button>
     <button onclick="closeSidebar(); openCartaoModal()"><i class="fa-regular fa-credit-card"></i>Novo cartão</button>
     <button onclick="closeSidebar(); openSettingsModal()"><i class="fa-solid fa-gear"></i>Ajustes e banco</button>
+    <button onclick="closeSidebar(); openRegras()"><i class="fa-solid fa-wand-magic-sparkles"></i>Regras do banco</button>
     <button onclick="closeSidebar(); importData()"><i class="fa-solid fa-file-import"></i>Importar</button>
     <button onclick="closeSidebar(); exportData()"><i class="fa-solid fa-file-export"></i>Exportar</button>
   </div>
@@ -696,6 +754,29 @@
       <button class="btn btn-ghost" onclick="closeModal('modal-caixa-edit')">Cancelar</button>
       <button class="btn btn-primary" onclick="saveCaixinhaEdit()">Salvar</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-vincular">
+  <div class="modal" style="max-width:460px">
+    <h3><i class="fa-solid fa-link"></i> Juntar <span id="vinc-origem" style="color:var(--accent)"></span> com</h3>
+    <select class="form-control" id="vinc-modo">
+      <option value="somar">Somar nessa linha</option>
+      <option value="mesmo">Já estava lançado nela</option>
+    </select>
+    <div id="vinc-lista"></div>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal('modal-vincular')">Fechar</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-regras">
+  <div class="modal" style="max-width:520px">
+    <h3><i class="fa-solid fa-wand-magic-sparkles"></i> Regras do banco</h3>
+    <div class="form-label">Por loja</div>
+    <div id="regras-lista"></div>
+    <div class="form-label" id="regras-tipos-tit" style="margin-top:16px">Por tipo de compra</div>
+    <div id="regras-tipos"></div>
+    <div class="modal-actions"><button class="btn btn-primary" onclick="closeModal('modal-regras'); renderAll()">Fechar</button></div>
   </div>
 </div>
 
@@ -1828,56 +1909,84 @@ function renderAll() {
 
   // ---- lista ----
   let lista = '', resumo = '';
-  if (abaLista === 'cartao') {
-    const itens = (cartaoFiltro ? doCartao(cartaoFiltro) : month.expenses).slice().sort((a, b) => {
-      if (!!a.refund !== !!b.refund) return a.refund ? 1 : -1;
-      const ca = getCategory(a.categoryId || a.category).name, cb = getCategory(b.categoryId || b.category).name;
-      return ca.localeCompare(cb) || a.name.localeCompare(b.name);
+  const acoes = (tipo, item, podeSomar) => `
+      <div class="acoes" onclick="event.stopPropagation()">
+        ${podeSomar ? `<button class="ac ok" title="Somar" onclick="openQuickAdd('${tipo === 'income' ? 'income' : tipo}', '${item.id}', '${esc(item.name)}')"><i class="fa-solid fa-plus"></i></button>` : ''}
+        <button class="ac" title="Juntar com outra linha" onclick="openVincular('${tipo}', '${item.id}')"><i class="fa-solid fa-link"></i></button>
+        <button class="ac ruim" title="Excluir" onclick="${tipo === 'expense' ? 'deleteExpense' : tipo === 'pix' ? 'deletePix' : 'deleteIncome'}('${item.id}')"><i class="fa-solid fa-xmark"></i></button>
+      </div>`;
+  const marcaBanco = item => item.banco ? ' <i class="fa-solid fa-building-columns marca-banco" title="Veio do banco"></i>' : '';
+  const grupos = (itens, cabecalho, linha) => {
+    const porCat = new Map();
+    itens.forEach(x => {
+      const c = getCategory(x.categoryId || x.category);
+      if (!porCat.has(c.name)) porCat.set(c.name, { cat: c, itens: [] });
+      porCat.get(c.name).itens.push(x);
     });
+    return [...porCat.values()].sort((a, b) => a.cat.name.localeCompare(b.cat.name)).map(g => {
+      const fechado = gruposFechados.has(abaLista + ':' + g.cat.name);
+      g.itens.sort((a, b) => (!!a.refund - !!b.refund) || a.name.localeCompare(b.name));
+      return `
+        <div class="grupo${fechado ? ' fechado' : ''}">
+          <div class="grupo-cab${abaLista === 'cartao' ? '' : ' um'}" onclick="alternaGrupo('${esc(abaLista + ':' + g.cat.name)}')">
+            <span class="grupo-nome"><span class="ponto" style="background:${g.cat.color}"></span>${h(g.cat.name)} <small>${g.itens.length}</small></span>
+            ${cabecalho(g.itens)}
+            <i class="fa-solid fa-chevron-down grupo-seta"></i>
+          </div>
+          <div class="grupo-itens">${g.itens.map(linha).join('')}</div>
+        </div>`;
+    }).join('');
+  };
+
+  if (abaLista === 'cartao') {
+    const itens = cartaoFiltro ? doCartao(cartaoFiltro) : month.expenses;
     const t = { e: 0, f: 0, a: 0 };
     itens.forEach(e => { t.e += num(e.estimated); t.f += num(e.future); t.a += num(e.actual); });
     resumo = `<div class="trio"><div><span>Estimado</span><b>${fmtCurto(t.e)}</b></div><div><span>Futuro</span><b class="warn">${fmtCurto(t.f)}</b></div><div><span>Real</span><b>${fmtCurto(t.a)}</b></div></div>`;
-    lista = itens.map(e => {
-      const cat = getCategory(e.categoryId || e.category);
-      const cartao = getCartao(e.cartaoId);
-      const sub = [cat.name, cartoes().length > 1 && !cartaoFiltro && cartao ? cartao.nome : '', e.obs].filter(Boolean).map(h).join(' · ');
-      const a = num(e.actual), f = num(e.future), est = num(e.estimated);
-      let extra = '';
-      if (e.refund) extra = '<span class="chip ok">estorno</span>';
-      else if (e.statusChoice === 'next') extra = '<span class="chip roxo">mês que vem</span>';
-      else if (est > 0 && Math.max(a, f) > est) extra = '<span class="chip ruim">acima</span>';
-      return `
-        <div class="linha" onclick="${e.refund ? `editRefund('${e.id}')` : `editExpense('${e.id}')`}">
-          ${e.refund ? `<div class="linha-ic" style="background:rgba(0,212,170,.13);color:var(--ok)"><i class="fa-solid fa-rotate-left"></i></div>` : iconeLinha('fa-credit-card', cat.color)}
-          <div class="linha-txt"><div class="linha-nome">${h(e.name)}${e.banco ? ' <i class="fa-solid fa-building-columns marca-banco"></i>' : ''}</div><div class="linha-sub">${sub}</div></div>
-          <div class="linha-val">
-            <div class="v ${e.refund ? 'pos' : ''}">${e.refund ? '+ ' + fmtCurto(-a) : fmtCurto(a)}</div>
-            <div class="s">${!e.refund && f > a ? 'de ' + fmtCurto(f) : ''}${extra}</div>
-          </div>
-        </div>`;
-    }).join('');
+    lista = `<div class="cols-cab"><span>Descrição</span><span>Estimado</span><span>Futuro</span><span>Real</span><span>Status</span><span></span></div>` +
+      grupos(itens, g => {
+        const s = { e: 0, f: 0, a: 0 };
+        g.forEach(e => { s.e += num(e.estimated); s.f += num(e.future); s.a += num(e.actual); });
+        return `<span class="col est">${fmtCurto(s.e)}</span><span class="col fut">${fmtCurto(s.f)}</span><span class="col real">${fmtCurto(s.a)}</span><span class="col-st"></span>`;
+      }, e => {
+        const cartao = getCartao(e.cartaoId);
+        const sub = [cartoes().length > 1 && !cartaoFiltro && cartao ? cartao.nome : '', e.obs].filter(Boolean).map(h).join(' · ');
+        const a = num(e.actual), f = num(e.future), est = num(e.estimated);
+        if (e.refund) return `
+          <div class="linha cols" onclick="editRefund('${e.id}')">
+            <div class="linha-txt"><div class="linha-nome"><i class="fa-solid fa-rotate-left" style="color:var(--ok);font-size:11px;margin-right:6px"></i>${h(e.name)}${marcaBanco(e)}</div>${sub ? `<div class="linha-sub">${sub}</div>` : ''}</div>
+            <span class="col est">—</span><span class="col fut pos">${fmtCurto(f)}</span><span class="col real pos">${fmtCurto(a)}</span>
+            <span class="col-st"><span class="chip ok">estorno</span></span>
+            ${acoes('expense', e, false)}
+          </div>`;
+        return `
+          <div class="linha cols" onclick="editExpense('${e.id}')">
+            <div class="linha-txt"><div class="linha-nome">${h(e.name)}${marcaBanco(e)}</div>${sub ? `<div class="linha-sub">${sub}</div>` : ''}</div>
+            <span class="col est">${fmtCurto(est)}</span>
+            <span class="col fut">${fmtCurto(f)}</span>
+            <span class="col real">${fmtCurto(a)}${f > a ? `<small class="so-cel">de ${fmtCurto(f)}</small>` : ''}</span>
+            <span class="col-st" onclick="event.stopPropagation()">${getStatusHtml(e)}</span>
+            ${acoes('expense', e, true)}
+          </div>`;
+      });
   } else if (abaLista === 'pix') {
     resumo = `<div class="trio"><div><span>Pix e débito</span><b>${fmtCurto(totalPix)}</b></div><div><span>Guardado</span><b>${fmtCurto(guardado)}</b></div></div>`;
-    lista = month.pix.slice().sort((a, b) => getCategory(a.categoryId || a.category).name.localeCompare(getCategory(b.categoryId || b.category).name) || a.name.localeCompare(b.name)).map(p => {
-      const cat = getCategory(p.categoryId || p.category);
-      const sub = [cat.name, p.isFixed ? 'fixo' : '', p.obs].filter(Boolean).map(h).join(' · ');
-      return `
-        <div class="linha" onclick="editPix('${p.id}')">
-          ${iconeLinha('fa-arrow-up', cat.color)}
-          <div class="linha-txt"><div class="linha-nome">${h(p.name)}${p.banco ? ' <i class="fa-solid fa-building-columns marca-banco"></i>' : ''}</div><div class="linha-sub">${sub}</div></div>
-          <div class="linha-val"><div class="v">${fmtCurto(p.value)}</div></div>
-        </div>`;
-    }).join('');
+    lista = grupos(month.pix, g => `<span class="col real">${fmtCurto(g.reduce((s, p) => s + num(p.value), 0))}</span>`, p => `
+        <div class="linha cols um" onclick="editPix('${p.id}')">
+          <div class="linha-txt"><div class="linha-nome">${h(p.name)}${p.isFixed ? ' <i class="fa-solid fa-thumbtack" style="color:#5ca1fc;font-size:10px"></i>' : ''}${marcaBanco(p)}</div>${p.obs ? `<div class="linha-sub">${h(p.obs)}</div>` : ''}</div>
+          <span class="col real">${fmtCurto(p.value)}</span>
+          ${acoes('pix', p, true)}
+        </div>`);
   } else {
     resumo = `<div class="trio"><div><span>Entradas</span><b class="pos">${fmtCurto(totalIncome)}</b></div></div>`;
     lista = month.income.map(i => `
-        <div class="linha" onclick="editIncome('${i.id}')">
-          <div class="linha-ic" style="background:rgba(0,212,170,.13);color:var(--ok)"><i class="fa-solid fa-arrow-down"></i></div>
-          <div class="linha-txt"><div class="linha-nome">${h(i.name)}${i.banco ? ' <i class="fa-solid fa-building-columns marca-banco"></i>' : ''}</div><div class="linha-sub">${h(i.obs || '')}</div></div>
-          <div class="linha-val"><div class="v pos">+ ${fmtCurto(i.value)}</div></div>
+        <div class="linha cols um" onclick="editIncome('${i.id}')">
+          <div class="linha-txt"><div class="linha-nome">${h(i.name)}${marcaBanco(i)}</div>${i.obs ? `<div class="linha-sub">${h(i.obs)}</div>` : ''}</div>
+          <span class="col real pos">+ ${fmtCurto(i.value)}</span>
+          ${acoes('income', i, false)}
         </div>`).join('');
   }
-  if (!lista) lista = `<div class="lista-vazia">Nada por aqui</div>`;
+  if (!lista.replace(/<div class="cols-cab">.*?<\/div>/, '')) lista = `<div class="lista-vazia">Nada por aqui</div>`;
 
   const aba = (id, txt) => `<button class="${abaLista === id ? 'on' : ''}" onclick="mudaAba('${id}')">${txt}</button>`;
   const nomeFiltro = cartaoFiltro === '_sem' ? (cartoes().length ? 'Sem cartão' : 'Fatura') : (getCartao(cartaoFiltro) || {}).nome;
@@ -2353,7 +2462,7 @@ function lancaTransacao(t) {
   const chave = chaveLoja(t.nome);
   const regra = b.regras[chave] || {};
   const nome = regra.nome || nomeBonito(t.nome);
-  const categoryId = regra.categoryId || '';
+  const categoryId = regra.categoryId || (b.porTipo || {})[t.categoria] || '';
   const v = Number(t.valor) || 0;
   const now = Date.now();
   const r2 = x => Math.round(x * 100) / 100;
@@ -2364,12 +2473,13 @@ function lancaTransacao(t) {
     item.banco.txs = item.banco.txs || [];
     if (criado) item.banco.criado = true;
     if (!item.banco.chaves.includes(chave)) item.banco.chaves.push(chave);
+    if (t.categoria) { item.banco.tipos = item.banco.tipos || []; if (!item.banco.tipos.includes(t.categoria)) item.banco.tipos.push(t.categoria); }
     item.banco.txs.push({ id: t.id, v, vinculo: !!vinculo });
   };
   const jaDoBanco = item => ((item.banco && item.banco.txs) || []).reduce((s, x) => s + x.v, 0);
   // valor lançado à mão que ainda não foi casado com nada do banco
   const soltoManual = (item, campo) => r2((Number(item[campo]) || 0) - jaDoBanco(item));
-  const ensina = item => { if (!b.regras[chave]) b.regras[chave] = { nome: semParcela(item.name), categoryId: item.categoryId || '' }; };
+  const ensina = item => { if (!b.regras[chave]) b.regras[chave] = { nome: semParcela(item.name), categoryId: item.categoryId || '' }; lembraTipos(item, item.categoryId); };
   const soma = (item, campo) => {
     item[campo] = r2((Number(item[campo]) || 0) + v);
     (item.edits = item.edits || []).push({ diff: v, ts: now });
@@ -2459,6 +2569,7 @@ function aprendeRegra(item, nome, categoryId) {
   if (!item || !item.banco) return;
   const b = bancoEstado();
   item.banco.chaves.forEach(k => { b.regras[k] = { nome: semParcela(nome), categoryId: categoryId || '' }; });
+  lembraTipos(item, categoryId);
 }
 
 // Renomeou pra uma linha que já existe no mês: junta as duas
@@ -2474,6 +2585,8 @@ function juntaSeRepetido(lista, item, campos) {
   if (item.banco) {
     outro.banco = outro.banco || { chaves: [] };
     item.banco.chaves.forEach(k => { if (!outro.banco.chaves.includes(k)) outro.banco.chaves.push(k); });
+    outro.banco.txs = (outro.banco.txs || []).concat(item.banco.txs || []);
+    if (item.banco.tipos) outro.banco.tipos = [...new Set((outro.banco.tipos || []).concat(item.banco.tipos))];
   }
   if (item.categoryId && !outro.categoryId) outro.categoryId = item.categoryId;
   outro.updatedAt = now;
@@ -2588,6 +2701,96 @@ function desfazBancoBotao() {
   b.ativo = false;
   save(); renderAll(); renderBancoAjustes();
 }
+
+// ===== GRUPOS, VINCULAR E REGRAS =====
+const gruposFechados = new Set();
+function alternaGrupo(k) { gruposFechados.has(k) ? gruposFechados.delete(k) : gruposFechados.add(k); renderAll(); }
+
+let vinculando = null;
+function listaDoTipo(month, tipo) { return tipo === 'expense' ? month.expenses : tipo === 'pix' ? month.pix : month.income; }
+function openVincular(tipo, id) {
+  const month = data.months.find(m => m.id === currentMonth);
+  const lista = listaDoTipo(month, tipo);
+  const item = lista.find(x => x.id === id);
+  if (!item) return;
+  vinculando = { tipo, id };
+  document.getElementById('vinc-origem').textContent = item.name;
+  const campo = tipo === 'expense' ? 'actual' : 'value';
+  const outros = lista.filter(x => x.id !== id && !x.refund);
+  const porCat = new Map();
+  outros.forEach(x => {
+    const c = tipo === 'income' ? { name: 'Entradas', color: 'var(--ok)' } : getCategory(x.categoryId || x.category);
+    if (!porCat.has(c.name)) porCat.set(c.name, { c, itens: [] });
+    porCat.get(c.name).itens.push(x);
+  });
+  document.getElementById('vinc-lista').innerHTML = outros.length ? [...porCat.values()].sort((a, b) => a.c.name.localeCompare(b.c.name)).map(g => `
+    <div class="vinc-cat"><span class="ponto" style="background:${g.c.color}"></span>${h(g.c.name)}</div>
+    ${g.itens.sort((a, b) => a.name.localeCompare(b.name)).map(x => `
+      <button class="vinc-op" onclick="vincular('${x.id}')"><span>${h(x.name)}</span><b>${fmtCurto(x[campo])}</b></button>`).join('')}
+  `).join('') : '<div class="lista-vazia">Nenhuma outra linha</div>';
+  openModal('modal-vincular');
+}
+function vincular(destinoId) {
+  const month = data.months.find(m => m.id === currentMonth);
+  const lista = listaDoTipo(month, vinculando.tipo);
+  const item = lista.find(x => x.id === vinculando.id);
+  const destino = lista.find(x => x.id === destinoId);
+  if (!item || !destino) return;
+  const mesmoValor = document.getElementById('vinc-modo').value === 'mesmo';
+  const campos = vinculando.tipo === 'expense' ? ['estimated', 'actual'] : ['value'];
+  if (item.banco) {
+    const b = bancoEstado();
+    item.banco.chaves.forEach(k => { b.regras[k] = { nome: semParcela(destino.name), categoryId: destino.categoryId || '' }; });
+    lembraTipos(item, destino.categoryId);
+  }
+  if (mesmoValor) {
+    // o valor já estava lançado à mão no destino: só passa o vínculo e some com a cópia
+    if (item.banco) {
+      destino.banco = destino.banco || { chaves: [], txs: [] };
+      destino.banco.txs = (destino.banco.txs || []).concat((item.banco.txs || []).map(x => ({ ...x, vinculo: true })));
+      item.banco.chaves.forEach(k => { if (!destino.banco.chaves.includes(k)) destino.banco.chaves.push(k); });
+    }
+    lista.splice(lista.indexOf(item), 1);
+  } else {
+    item.name = destino.name;
+    juntaSeRepetido(lista, item, campos);
+  }
+  save(); closeModal('modal-vincular'); renderAll();
+}
+
+// Tipo de compra que o banco informa (ex.: "Food delivery") → categoria daqui
+function lembraTipos(item, categoryId) {
+  if (!item || !item.banco || !categoryId) return;
+  const b = bancoEstado();
+  b.porTipo = b.porTipo || {};
+  (item.banco.tipos || []).forEach(t => { b.porTipo[t] = categoryId; });
+}
+
+function openRegras() {
+  const b = bancoEstado();
+  const ops = sel => `<option value="">Sem categoria</option>` + data.categories.map(c => `<option value="${c.id}"${c.id === sel ? ' selected' : ''}>${h(c.name)}</option>`).join('');
+  const chaves = Object.keys(b.regras).sort();
+  document.getElementById('regras-lista').innerHTML = chaves.length ? chaves.map(k => {
+    const r = b.regras[k];
+    return `<div class="regra">
+      <div class="regra-loja">${h(k)}</div>
+      <input class="form-control" value="${h(r.nome || '')}" placeholder="nome da linha" onchange="mudaRegra('${esc(k)}', 'nome', this.value)">
+      <select class="form-control" onchange="mudaRegra('${esc(k)}', 'categoryId', this.value)">${ops(r.categoryId)}</select>
+      <button class="ac ruim" onclick="apagaRegra('${esc(k)}')"><i class="fa-solid fa-xmark"></i></button>
+    </div>`;
+  }).join('') : '<div class="lista-vazia">Nenhuma regra ainda</div>';
+  const tipos = Object.keys(b.porTipo || {}).sort();
+  document.getElementById('regras-tipos').innerHTML = tipos.map(t => `<div class="regra dois">
+      <div class="regra-loja">${h(t)}</div>
+      <select class="form-control" onchange="mudaTipo('${esc(t)}', this.value)">${ops(b.porTipo[t])}</select>
+      <button class="ac ruim" onclick="mudaTipo('${esc(t)}', '')"><i class="fa-solid fa-xmark"></i></button>
+    </div>`).join('');
+  document.getElementById('regras-tipos-tit').style.display = tipos.length ? '' : 'none';
+  openModal('modal-regras');
+}
+function mudaRegra(k, campo, v) { const b = bancoEstado(); if (b.regras[k]) { b.regras[k][campo] = v.trim ? v.trim() : v; save(); } }
+function apagaRegra(k) { delete bancoEstado().regras[k]; save(); openRegras(); }
+function mudaTipo(t, v) { const b = bancoEstado(); b.porTipo = b.porTipo || {}; if (v) b.porTipo[t] = v; else delete b.porTipo[t]; save(); openRegras(); }
 
 // ===== GASTOS FATURAS =====
 function openExpenseModal() {
