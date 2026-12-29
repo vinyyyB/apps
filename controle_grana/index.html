@@ -958,7 +958,7 @@
     </div>
     <div id="exp-status" class="so-edicao" style="margin-bottom:6px"></div>
     <div class="modal-actions">
-      <button class="btn btn-danger so-edicao" onclick="apagaDaEdicao('expense')" title="Excluir"><i class="fa-solid fa-trash"></i></button>
+      <button class="btn btn-danger so-edicao" onclick=\"apagaDaEdicao('expense', event)\" title="Excluir"><i class="fa-solid fa-trash"></i></button>
       <button class="btn btn-ghost so-edicao" onclick="somaDaEdicao('expense')"><i class="fa-solid fa-plus"></i> Somar</button>
       <span style="flex:1"></span>
       <button class="btn btn-ghost" onclick="closeExpenseModal()">Cancelar</button>
@@ -989,7 +989,7 @@
       <input class="form-control" id="ref-obs" type="text" placeholder="opcional">
     </div>
     <div class="modal-actions">
-      <button class="btn btn-danger so-edicao" onclick="apagaDaEdicao('refund')" title="Excluir"><i class="fa-solid fa-trash"></i></button>
+      <button class="btn btn-danger so-edicao" onclick=\"apagaDaEdicao('refund', event)\" title="Excluir"><i class="fa-solid fa-trash"></i></button>
       <span style="flex:1"></span>
       <button class="btn btn-ghost" onclick="closeRefundModal()">Cancelar</button>
       <button class="btn btn-primary" onclick="saveRefund()">Salvar</button>
@@ -1025,7 +1025,7 @@
       </label>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-danger so-edicao" onclick="apagaDaEdicao('pix')" title="Excluir"><i class="fa-solid fa-trash"></i></button>
+      <button class="btn btn-danger so-edicao" onclick=\"apagaDaEdicao('pix', event)\" title="Excluir"><i class="fa-solid fa-trash"></i></button>
       <button class="btn btn-ghost so-edicao" onclick="somaDaEdicao('pix')"><i class="fa-solid fa-plus"></i> Somar</button>
       <span style="flex:1"></span>
       <button class="btn btn-ghost" onclick="closePixModal()">Cancelar</button>
@@ -1050,7 +1050,7 @@
       <input class="form-control" id="inc-obs" type="text" placeholder="opcional">
     </div>
     <div class="modal-actions">
-      <button class="btn btn-danger so-edicao" onclick="apagaDaEdicao('income')" title="Excluir"><i class="fa-solid fa-trash"></i></button>
+      <button class="btn btn-danger so-edicao" onclick=\"apagaDaEdicao('income', event)\" title="Excluir"><i class="fa-solid fa-trash"></i></button>
       <span style="flex:1"></span>
       <button class="btn btn-ghost" onclick="closeIncomeModal()">Cancelar</button>
       <button class="btn btn-primary" onclick="saveIncome()">Salvar</button>
@@ -1913,7 +1913,7 @@ function renderAll() {
       <div class="acoes" onclick="event.stopPropagation()">
         ${podeSomar ? `<button class="ac ok" title="Somar" onclick="openQuickAdd('${tipo === 'income' ? 'income' : tipo}', '${item.id}', '${esc(item.name)}')"><i class="fa-solid fa-plus"></i></button>` : ''}
         <button class="ac" title="Juntar com outra linha" onclick="openVincular('${tipo}', '${item.id}')"><i class="fa-solid fa-link"></i></button>
-        <button class="ac ruim" title="Excluir" onclick="${tipo === 'expense' ? 'deleteExpense' : tipo === 'pix' ? 'deletePix' : 'deleteIncome'}('${item.id}')"><i class="fa-solid fa-xmark"></i></button>
+        <button class="ac ruim" title="Excluir" onclick="${tipo === 'expense' ? 'deleteExpense' : tipo === 'pix' ? 'deletePix' : 'deleteIncome'}('${item.id}', event)"><i class="fa-solid fa-xmark"></i></button>
       </div>`;
   const marcaBanco = item => item.banco ? ' <i class="fa-solid fa-building-columns marca-banco" title="Veio do banco"></i>' : '';
   const grupos = (itens, cabecalho, linha) => {
@@ -2144,7 +2144,7 @@ function renderCaixinha() {
     return `<div class="linha mini">
       <div class="linha-txt"><div class="linha-nome">${m.valor >= 0 ? 'Guardou' : 'Resgatou'}${m.banco ? ' <i class="fa-solid fa-building-columns marca-banco"></i>' : ''}</div><div class="linha-sub">${quando}${mes ? ' · ' + h(mes.name) : ''}${m.obs ? ' · ' + h(m.obs) : ''}</div></div>
       <div class="linha-val"><div class="v ${m.valor >= 0 ? 'pos' : ''}">${m.valor >= 0 ? '+ ' : '− '}${fmtCurto(Math.abs(m.valor))}</div></div>
-      <button class="ic pequeno" onclick="apagaMov('${m.id}')"><i class="fa-solid fa-xmark"></i></button>
+      <button class="ic pequeno" onclick="apagaMov('${m.id}', event)"><i class="fa-solid fa-xmark"></i></button>
     </div>`;
   }).join('') : '<div class="lista-vazia">—</div>';
 }
@@ -2157,19 +2157,19 @@ function movCaixinha(sinalMov) {
   setMoneyValue('cx-valor', '');
   save(); renderCaixinha(); renderAll();
 }
-function apagaMov(id) {
+function apagaMov(id, ev) {
   const c = caixinhas().find(x => x.id === caixinhaAberta);
-  if (!c || !confirm('Apagar esse movimento?')) return;
+  if (!c || (!(ev && ev.shiftKey) && !confirm('Apagar esse movimento?'))) return;
   c.movs = c.movs.filter(m => m.id !== id);
   save(); renderCaixinha(); renderAll();
 }
 
 // ===== EXCLUIR / SOMAR DE DENTRO DA EDIÇÃO =====
-function apagaDaEdicao(tipo) {
-  if (tipo === 'expense' && editingExpenseId) { const id = editingExpenseId; closeExpenseModal(); deleteExpense(id); }
-  if (tipo === 'pix' && editingPixId) { const id = editingPixId; closePixModal(); deletePix(id); }
-  if (tipo === 'income' && editingIncomeId) { const id = editingIncomeId; closeIncomeModal(); deleteIncome(id); }
-  if (tipo === 'refund' && editingRefundId) { const id = editingRefundId; closeRefundModal(); deleteExpense(id); }
+function apagaDaEdicao(tipo, ev) {
+  if (tipo === 'expense' && editingExpenseId) { const id = editingExpenseId; closeExpenseModal(); deleteExpense(id, ev); }
+  if (tipo === 'pix' && editingPixId) { const id = editingPixId; closePixModal(); deletePix(id, ev); }
+  if (tipo === 'income' && editingIncomeId) { const id = editingIncomeId; closeIncomeModal(); deleteIncome(id, ev); }
+  if (tipo === 'refund' && editingRefundId) { const id = editingRefundId; closeRefundModal(); deleteExpense(id, ev); }
 }
 function somaDaEdicao(tipo) {
   const month = data.months.find(m => m.id === currentMonth);
@@ -2258,19 +2258,19 @@ function renderLog(month) {
         </div>
         <div class="log-amount ${colorClass}">${sign}${fmt(absAmount)}</div>
         
-        <button class="btn btn-ghost btn-sm" style="margin-left:12px; color:var(--danger); opacity:0.3; transition: opacity 0.2s;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.3" onclick="deleteLogItem('${item.method}', '${item.id}', ${editTsParam})" title="Apagar do histórico"><i class="fa-solid fa-trash"></i></button>
+        <button class="btn btn-ghost btn-sm" style="margin-left:12px; color:var(--danger); opacity:0.3; transition: opacity 0.2s;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.3" onclick="deleteLogItem('${item.method}', '${item.id}', ${editTsParam}, event)" title="Apagar do histórico"><i class="fa-solid fa-trash"></i></button>
       </div>
     `;
   }).join('');
 }
 
-function deleteLogItem(method, id, editTs) {
+function deleteLogItem(method, id, editTs, ev) {
   const isAjuste = editTs !== null;
   const mensagem = isAjuste 
     ? 'Apagar esse ajuste do histórico? (Isso limpará este registro, mas não mudará o valor final da despesa atual)' 
     : 'Apagar este item completamente de todos os registros do mês?';
     
-  if (!confirm(mensagem)) return;
+  if (!(ev && ev.shiftKey) && !confirm(mensagem)) return;
   
   const month = data.months.find(m => m.id === currentMonth);
   
@@ -2894,8 +2894,8 @@ function saveExpense() {
   save(); closeExpenseModal(); renderAll();
 }
 
-function deleteExpense(id) {
-  if (!confirm('Deletar esse gasto?')) return;
+function deleteExpense(id, ev) {
+  if (!(ev && ev.shiftKey) && !confirm('Excluir esse gasto?')) return;
   
   const month = data.months.find(m => m.id === currentMonth);
   month.expenses = month.expenses.filter(e => e.id !== id);
@@ -3016,7 +3016,8 @@ function savePix() {
   save(); closePixModal(); renderAll();
 }
 
-function deletePix(id) {
+function deletePix(id, ev) {
+  if (!(ev && ev.shiftKey) && !confirm('Excluir esse Pix?')) return;
   const month = data.months.find(m => m.id === currentMonth);
   month.pix = month.pix.filter(p => p.id !== id);
   save(); renderAll();
@@ -3072,7 +3073,8 @@ function saveIncome() {
   }
   save(); closeIncomeModal(); renderAll();
 }
-function deleteIncome(id) {
+function deleteIncome(id, ev) {
+  if (!(ev && ev.shiftKey) && !confirm('Excluir essa entrada?')) return;
   const month = data.months.find(m => m.id === currentMonth);
   month.income = month.income.filter(i => i.id !== id);
   save(); renderAll();
