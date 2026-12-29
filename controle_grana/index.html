@@ -500,7 +500,7 @@
   .lista .linha:last-child { border-bottom: none; }
   .lista .linha:hover { background: rgba(255,255,255,.025); }
   .linha.mini { padding: 9px 4px; gap: 8px; cursor: default; }
-  .linha-ic { width: 40px; height: 40px; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; flex: 0 0 auto; }
+  .linha-ic { width: 40px; height: 40px; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex: 0 0 auto; }
   .linha-txt { flex: 1; min-width: 0; }
   .linha-nome { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .linha-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
@@ -1724,9 +1724,8 @@ function corTexto(hex) {
   return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#14161c' : '#fff';
 }
 
-function iconeLinha(nome, cor) {
-  const letra = (String(nome || '?').trim()[0] || '?').toUpperCase();
-  return `<div class="linha-ic" style="background:${cor}22;color:${cor}">${h(letra)}</div>`;
+function iconeLinha(icone, cor) {
+  return `<div class="linha-ic" style="background:${cor}22;color:${cor}"><i class="fa-solid ${icone}"></i></div>`;
 }
 
 function renderAll() {
@@ -1846,7 +1845,7 @@ function renderAll() {
       else if (est > 0 && Math.max(a, f) > est) extra = '<span class="chip ruim">acima</span>';
       return `
         <div class="linha" onclick="${e.refund ? `editRefund('${e.id}')` : `editExpense('${e.id}')`}">
-          ${e.refund ? `<div class="linha-ic" style="background:rgba(0,212,170,.13);color:var(--ok)"><i class="fa-solid fa-rotate-left"></i></div>` : iconeLinha(e.name, cat.color)}
+          ${e.refund ? `<div class="linha-ic" style="background:rgba(0,212,170,.13);color:var(--ok)"><i class="fa-solid fa-rotate-left"></i></div>` : iconeLinha('fa-credit-card', cat.color)}
           <div class="linha-txt"><div class="linha-nome">${h(e.name)}${e.banco ? ' <i class="fa-solid fa-building-columns marca-banco"></i>' : ''}</div><div class="linha-sub">${sub}</div></div>
           <div class="linha-val">
             <div class="v ${e.refund ? 'pos' : ''}">${e.refund ? '+ ' + fmtCurto(-a) : fmtCurto(a)}</div>
@@ -1861,7 +1860,7 @@ function renderAll() {
       const sub = [cat.name, p.isFixed ? 'fixo' : '', p.obs].filter(Boolean).map(h).join(' · ');
       return `
         <div class="linha" onclick="editPix('${p.id}')">
-          ${iconeLinha(p.name, cat.color)}
+          ${iconeLinha('fa-arrow-up', cat.color)}
           <div class="linha-txt"><div class="linha-nome">${h(p.name)}${p.banco ? ' <i class="fa-solid fa-building-columns marca-banco"></i>' : ''}</div><div class="linha-sub">${sub}</div></div>
           <div class="linha-val"><div class="v">${fmtCurto(p.value)}</div></div>
         </div>`;
