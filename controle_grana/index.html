@@ -451,6 +451,9 @@
   .seta { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.2); font-size: 12px; flex: 0 0 auto; }
 
   .bloco-titulo { font-size: 14px; font-weight: 700; margin: 20px 2px 10px; }
+  .bloco-titulo.clicavel { display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; padding: 4px 2px; }
+  .bloco-titulo.clicavel i { font-size: 12px; color: var(--muted); transition: transform .2s; margin-right: 10px; }
+  .bloco-titulo.clicavel.fechado i { transform: rotate(-90deg); }
   .carrossel { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -12px; padding: 0 12px 4px; scrollbar-width: none; }
   .carrossel::-webkit-scrollbar { display: none; }
   @media (min-width: 960px) { .carrossel { margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; } .carrossel > * { min-width: 0; } .cartao.novo, .caixa.novo { min-height: 64px; height: auto; flex-direction: row; } .caixa.novo { min-height: 64px; } }
@@ -2061,14 +2064,9 @@ function renderAll() {
           </div>
         </section>
 
-        <div class="bloco-titulo">Cartões</div>
-        <div class="carrossel">${tiles.join('')}</div>
-
-        <div class="bloco-titulo">Caixinhas</div>
-        <div class="carrossel">${caixas}</div>
-
-        <div class="bloco-titulo">Por categoria</div>
-        <div class="cartao-branco cats">${catsHtml}</div>
+        ${bloco('cartoes', 'Cartões', `<div class="carrossel">${tiles.join('')}</div>`)}
+        ${bloco('caixinhas', 'Caixinhas', `<div class="carrossel">${caixas}</div>`)}
+        ${bloco('cats', 'Por categoria', `<div class="cartao-branco cats">${catsHtml}</div>`)}
       </div>
 
       <div class="col-b">
@@ -2984,6 +2982,12 @@ function moverTx(destinoId) {
 
 // ===== GRUPOS, VINCULAR E REGRAS =====
 const gruposAbertos = new Set();
+const blocosAbertos = new Set();
+function bloco(k, titulo, corpo) {
+  const aberto = blocosAbertos.has(k);
+  return `<div class="bloco-titulo clicavel${aberto ? '' : ' fechado'}" onclick="alternaBloco('${k}')">${titulo}<i class="fa-solid fa-chevron-down"></i></div>${aberto ? corpo : ''}`;
+}
+function alternaBloco(k) { blocosAbertos.has(k) ? blocosAbertos.delete(k) : blocosAbertos.add(k); renderAll(); }
 function alternaGrupo(k) { gruposAbertos.has(k) ? gruposAbertos.delete(k) : gruposAbertos.add(k); renderAll(); }
 
 let vinculando = null;
