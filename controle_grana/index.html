@@ -623,6 +623,24 @@
   .pop-acoes .btn { min-width: 96px; justify-content: center; padding: 10px 16px; }
   .btn-perigo { background: var(--danger); color: #fff; border-color: var(--danger); }
   @keyframes popin { from { opacity: 0; } to { opacity: 1; } }
+
+  /* compras dentro da linha */
+  .ver-tx { border: 1px solid var(--border); background: var(--surface2); color: var(--text2); border-radius: 99px; padding: 1px 8px; font: 600 11px var(--sans); cursor: pointer; margin-left: 6px; vertical-align: middle; }
+  .ver-tx i { font-size: 9px; }
+  .ver-tx .fa-chevron-down { transition: transform .15s; }
+  .ver-tx.on { border-color: var(--accent); color: var(--accent); }
+  .ver-tx.on .fa-chevron-down { transform: rotate(180deg); }
+  .txs { background: color-mix(in srgb, var(--bg) 60%, var(--surface)); border-bottom: 1px solid var(--border); padding: 4px 12px 6px 44px; }
+  .tx { display: grid; grid-template-columns: 46px minmax(0,1fr) auto auto; gap: 10px; align-items: center; padding: 6px 0; font-size: 13px; }
+  .tx + .tx { border-top: 1px dashed var(--border); }
+  .tx-d { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .tx-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tx-v { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  @media (min-width: 760px) { .lista .linha.cols, .grupo-cab, .cols-cab { grid-template-columns: minmax(150px,1fr) 96px 96px 96px 118px 100px; } .lista .linha.cols.um, .grupo-cab.um { grid-template-columns: minmax(0,1fr) 120px 100px; } }
+
+  .historico summary { align-items: center; }
+  .filtro-ajuste { margin-left: auto; margin-right: 10px; border: 1px solid var(--border); background: transparent; color: var(--muted); border-radius: 99px; padding: 3px 10px; font: 600 11px var(--sans); cursor: pointer; }
+  .filtro-ajuste.on { border-color: var(--accent); color: var(--accent); }
 </style>
 </head>
 <body>
@@ -776,6 +794,18 @@
     </select>
     <div id="vinc-lista"></div>
     <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal('modal-vincular')">Fechar</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-mover">
+  <div class="modal" style="max-width:460px">
+    <h3><i class="fa-solid fa-arrow-right-arrow-left"></i> Mover <span id="mover-origem" style="color:var(--accent)"></span></h3>
+    <div class="form-row two-uneven" style="grid-template-columns: 1fr auto; align-items:end">
+      <div class="form-group" style="margin-bottom:0"><label class="form-label">Linha nova</label><input class="form-control" id="mover-nova"></div>
+      <button class="btn btn-primary" onclick="moverTx(null)"><i class="fa-solid fa-plus"></i> Criar</button>
+    </div>
+    <div id="mover-lista"></div>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal('modal-mover')">Fechar</button></div>
   </div>
 </div>
 
@@ -1775,6 +1805,7 @@ async function editClosingDay(monthId) {
 
 // ===== TELA PRINCIPAL (cara de app de banco) =====
 let abaLista = 'cartao';
+let historicoAberto = false;
 let cartaoFiltro = null;   // null = todos
 
 function h(s) {
@@ -1925,7 +1956,12 @@ function renderAll() {
         <button class="ac" title="Juntar com outra linha" onclick="openVincular('${tipo}', '${item.id}')"><i class="fa-solid fa-link"></i></button>
         <button class="ac ruim" title="Excluir" onclick="${tipo === 'expense' ? 'deleteExpense' : tipo === 'pix' ? 'deletePix' : 'deleteIncome'}('${item.id}', event)"><i class="fa-solid fa-xmark"></i></button>
       </div>`;
-  const marcaBanco = item => item.banco ? ' <i class="fa-solid fa-building-columns marca-banco" title="Veio do banco"></i>' : '';
+  const marcaBanco = item => {
+    if (!item.banco) return '';
+    const n = (item.banco.txs || []).length;
+    if (!n) return ' <i class="fa-solid fa-building-columns marca-banco" title="Veio do banco"></i>';
+    return ` <button class="ver-tx${linhasAbertas.has(item.id) ? ' on' : ''}" title="Ver compras" onclick="event.stopPropagation(); alternaTx('${item.id}')"><i class="fa-solid fa-building-columns"></i> ${n} <i class="fa-solid fa-chevron-down"></i></button>`;
+  };
   const grupos = (itens, cabecalho, linha) => {
     const porCat = new Map();
     itens.forEach(x => {
@@ -1943,7 +1979,7 @@ function renderAll() {
             ${cabecalho(g.itens)}
             <i class="fa-solid fa-chevron-down grupo-seta"></i>
           </div>
-          <div class="grupo-itens">${g.itens.map(linha).join('')}</div>
+          <div class="grupo-itens">${g.itens.map(x => linha(x) + painelTx(x)).join('')}</div>
         </div>`;
     }).join('');
   };
@@ -1994,7 +2030,7 @@ function renderAll() {
           <div class="linha-txt"><div class="linha-nome">${h(i.name)}${marcaBanco(i)}</div>${subLinha(i)}</div>
           <span class="col real pos">+ ${fmtCurto(i.value)}</span>
           ${acoes('income', i, false)}
-        </div>`).join('');
+        </div>` + painelTx(i)).join('');
   }
   if (!lista.replace(/<div class="cols-cab">.*?<\/div>/, '')) lista = `<div class="lista-vazia">Nada por aqui</div>`;
 
@@ -2032,8 +2068,8 @@ function renderAll() {
           <div class="lista">${lista}</div>
         </div>
 
-        <details class="historico">
-          <summary>Histórico do mês</summary>
+        <details class="historico"${historicoAberto ? ' open' : ''} ontoggle="historicoAberto = this.open">
+          <summary>Histórico do mês<button class="filtro-ajuste${data.semAjustes ? ' on' : ''}" onclick="event.preventDefault(); event.stopPropagation(); data.semAjustes = !data.semAjustes; sync.salvarQuieto(); renderAll()"><i class="fa-solid fa-filter"></i> ${data.semAjustes ? 'Sem ajustes' : 'Com ajustes'}</button></summary>
           ${renderLog(month)}
         </details>
 
@@ -2235,6 +2271,7 @@ function renderLog(month) {
     });
   });
 
+  if (data.semAjustes) for (let i = all.length - 1; i >= 0; i--) if (all[i].isEdit) all.splice(i, 1);
   all.sort((a,b) => b.ts - a.ts);
 
   if (!all.length) return `<div class="empty"><div class="icon"><i class="fa-solid fa-list-check"></i></div><p>Nenhum registro ainda.</p></div>`;
@@ -2484,7 +2521,7 @@ function lancaTransacao(t) {
     if (criado) item.banco.criado = true;
     if (!item.banco.chaves.includes(chave)) item.banco.chaves.push(chave);
     if (t.categoria) { item.banco.tipos = item.banco.tipos || []; if (!item.banco.tipos.includes(t.categoria)) item.banco.tipos.push(t.categoria); }
-    item.banco.txs.push({ id: t.id, v, vinculo: !!vinculo, d: t.data });
+    item.banco.txs.push({ id: t.id, v, vinculo: !!vinculo, d: t.data, n: t.nome });
   };
   const jaDoBanco = item => ((item.banco && item.banco.txs) || []).reduce((s, x) => s + x.v, 0);
   // valor lançado à mão que ainda não foi casado com nada do banco
@@ -2729,6 +2766,146 @@ function datasBanco(item) {
 function subLinha(item) {
   const sub = [datasBanco(item), item.obs].filter(Boolean).map(h).join(' · ');
   return sub ? `<div class="linha-sub">${sub}</div>` : '';
+}
+
+// ===== COMPRAS DENTRO DE UMA LINHA =====
+const linhasAbertas = new Set();
+let buscandoNomes = false;
+function tipoDaAba() { return abaLista === 'cartao' ? 'expense' : abaLista === 'pix' ? 'pix' : 'income'; }
+function alternaTx(id) {
+  linhasAbertas.has(id) ? linhasAbertas.delete(id) : linhasAbertas.add(id);
+  renderAll();
+  completaNomes();
+}
+function painelTx(item) {
+  if (!linhasAbertas.has(item.id) || !item.banco || !(item.banco.txs || []).length) return '';
+  const vistos = bancoEstado().vistos;
+  const txs = item.banco.txs.slice().sort((a, b) => String(a.d || vistos[a.id] || '').localeCompare(String(b.d || vistos[b.id] || '')));
+  return `<div class="txs">${txs.map(x => {
+    const d = x.d || vistos[x.id] || '';
+    return `<div class="tx">
+      <span class="tx-d">${d ? d.slice(8, 10) + '/' + d.slice(5, 7) : ''}</span>
+      <span class="tx-n">${x.n ? h(nomeBonito(x.n)) : (buscandoNomes ? '…' : '—')}${x.vinculo ? ' <span class="chip roxo">já lançado</span>' : ''}</span>
+      <span class="tx-v">${fmtCurto(Math.abs(x.v))}</span>
+      <span class="acoes">
+        <button class="ac" title="Mover pra outra linha" onclick="openMoverTx('${item.id}', '${x.id}')"><i class="fa-solid fa-arrow-right-arrow-left"></i></button>
+        <button class="ac ruim" title="Tirar dessa linha" onclick="tiraTx('${item.id}', '${x.id}', event)"><i class="fa-solid fa-xmark"></i></button>
+      </span>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+// Compras puxadas antes de guardarmos o nome: busca de novo no banco pelo id
+async function completaNomes() {
+  const b = bancoEstado();
+  const month = data.months.find(m => m.id === currentMonth);
+  if (!month || buscandoNomes || !sync.ativo()) return;
+  const faltam = [];
+  [...month.expenses, ...(month.pix || []), ...month.income].forEach(it => {
+    if (linhasAbertas.has(it.id) && it.banco) (it.banco.txs || []).forEach(x => { if (!x.n) faltam.push(x); });
+  });
+  if (!faltam.length) return;
+  const desde = faltam.map(x => x.d || b.vistos[x.id]).filter(Boolean).sort()[0] || b.desde;
+  buscandoNomes = true; renderAll();
+  try {
+    const c = sync.config();
+    const r = await fetch(c.url.replace(/\/+$/, '') + '/grana/banco?desde=' + desde, { headers: { 'x-codigo': c.codigo }, cache: 'no-store' });
+    const resp = await r.json();
+    const porId = {};
+    (resp.transacoes || []).forEach(t => { porId[t.id] = t; });
+    faltam.forEach(x => { const t = porId[x.id]; if (t) { x.n = t.nome; if (!x.d) x.d = t.data; } else x.n = x.n || ''; });
+    save();
+  } catch (e) {}
+  buscandoNomes = false;
+  renderAll();
+}
+
+function achaLinha(month, id) {
+  for (const [lista, campo, tipo] of [[month.expenses, 'actual', 'expense'], [month.pix, 'value', 'pix'], [month.income, 'value', 'income']]) {
+    const it = (lista || []).find(x => x.id === id);
+    if (it) return { it, lista, campo, tipo };
+  }
+  return null;
+}
+
+// Tira uma compra da linha (desconta o valor). Ela não volta na próxima busca.
+function soltaTx(month, itemId, txId) {
+  const l = achaLinha(month, itemId);
+  if (!l || !l.it.banco) return null;
+  const i = l.it.banco.txs.findIndex(x => x.id === txId);
+  if (i < 0) return null;
+  const [x] = l.it.banco.txs.splice(i, 1);
+  const r2 = v => Math.round(v * 100) / 100;
+  if (!x.vinculo) {
+    l.it[l.campo] = r2((Number(l.it[l.campo]) || 0) - x.v);
+    if (l.campo === 'actual' && l.it.banco.criado) l.it.future = Math.max(r2((Number(l.it.future) || 0) - x.v), l.it.actual);
+    (l.it.edits = l.it.edits || []).push({ diff: -x.v, ts: Date.now() });
+  }
+  l.it.updatedAt = Date.now();
+  if (l.it.banco.criado && !l.it.banco.txs.length && Math.abs(Number(l.it[l.campo]) || 0) < 0.005) l.lista.splice(l.lista.indexOf(l.it), 1);
+  return { x, tipo: l.tipo };
+}
+async function tiraTx(itemId, txId, ev) {
+  if (!(ev && ev.shiftKey) && !await perguntar('Excluir essa compra da linha?')) return;
+  const month = data.months.find(m => m.id === currentMonth);
+  soltaTx(month, itemId, txId);
+  save(); renderAll();
+}
+
+let movendo = null;
+function openMoverTx(itemId, txId) {
+  const month = data.months.find(m => m.id === currentMonth);
+  const l = achaLinha(month, itemId);
+  if (!l) return;
+  const x = l.it.banco.txs.find(t => t.id === txId);
+  movendo = { itemId, txId };
+  document.getElementById('mover-origem').textContent = (x.n ? nomeBonito(x.n) : 'compra') + ' · ' + fmtCurto(Math.abs(x.v));
+  document.getElementById('mover-nova').value = x.n ? nomeBonito(x.n) : '';
+  const outros = l.lista.filter(o => o.id !== itemId && !o.refund);
+  const porCat = new Map();
+  outros.forEach(o => {
+    const c = l.tipo === 'income' ? { name: 'Entradas', color: 'var(--ok)' } : getCategory(o.categoryId || o.category);
+    if (!porCat.has(c.name)) porCat.set(c.name, { c, itens: [] });
+    porCat.get(c.name).itens.push(o);
+  });
+  document.getElementById('mover-lista').innerHTML = [...porCat.values()].sort((a, b) => a.c.name.localeCompare(b.c.name)).map(g => `
+    <div class="vinc-cat"><span class="ponto" style="background:${g.c.color}"></span>${h(g.c.name)}</div>
+    ${g.itens.sort((a, b) => a.name.localeCompare(b.name)).map(o => `
+      <button class="vinc-op" onclick="moverTx('${o.id}')"><span>${h(o.name)}</span><b>${fmtCurto(o[l.campo])}</b></button>`).join('')}`).join('');
+  openModal('modal-mover');
+}
+function moverTx(destinoId) {
+  const month = data.months.find(m => m.id === currentMonth);
+  const origem = achaLinha(month, movendo.itemId);
+  if (!origem) return;
+  const catOrigem = origem.it.categoryId || '';
+  const solto = soltaTx(month, movendo.itemId, movendo.txId);
+  if (!solto) return;
+  const { x } = solto;
+  const r2 = v => Math.round(v * 100) / 100;
+  let dest;
+  if (destinoId) dest = achaLinha(month, destinoId).it;
+  else {
+    const nome = document.getElementById('mover-nova').value.trim() || 'Nova linha';
+    dest = origem.campo === 'actual'
+      ? { id: genId(), name: nome, categoryId: catOrigem, cartaoId: origem.it.cartaoId || '', estimated: 0, future: 0, actual: 0, obs: '', ts: Date.now(), updatedAt: Date.now() }
+      : { id: genId(), name: nome, categoryId: catOrigem, value: 0, obs: '', ts: Date.now(), updatedAt: Date.now() };
+    origem.lista.push(dest);
+  }
+  dest[origem.campo] = r2((Number(dest[origem.campo]) || 0) + x.v);
+  if (origem.campo === 'actual') dest.future = Math.max(Number(dest.future) || 0, dest.actual);
+  (dest.edits = dest.edits || []).push({ diff: x.v, ts: Date.now() });
+  dest.updatedAt = Date.now();
+  dest.banco = dest.banco || { chaves: [] };
+  dest.banco.txs = (dest.banco.txs || []).concat({ ...x, vinculo: false });
+  if (!destinoId) dest.banco.criado = true;
+  if (x.n) {
+    const k = chaveLoja(x.n);
+    if (!dest.banco.chaves.includes(k)) dest.banco.chaves.push(k);
+    bancoEstado().regras[k] = { nome: semParcela(dest.name), categoryId: dest.categoryId || '' };
+  }
+  linhasAbertas.add(dest.id);
+  save(); closeModal('modal-mover'); renderAll();
 }
 
 // ===== GRUPOS, VINCULAR E REGRAS =====
