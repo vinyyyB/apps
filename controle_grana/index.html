@@ -1981,7 +1981,7 @@ function renderAll() {
       porCat.get(c.name).itens.push(x);
     });
     return [...porCat.values()].sort((a, b) => a.cat.name.localeCompare(b.cat.name)).map(g => {
-      const fechado = gruposFechados.has(abaLista + ':' + g.cat.name);
+      const fechado = !gruposAbertos.has(abaLista + ':' + g.cat.name);
       g.itens.sort((a, b) => (!!a.refund - !!b.refund) || a.name.localeCompare(b.name));
       return `
         <div class="grupo${fechado ? ' fechado' : ''}">
@@ -2983,8 +2983,8 @@ function moverTx(destinoId) {
 }
 
 // ===== GRUPOS, VINCULAR E REGRAS =====
-const gruposFechados = new Set();
-function alternaGrupo(k) { gruposFechados.has(k) ? gruposFechados.delete(k) : gruposFechados.add(k); renderAll(); }
+const gruposAbertos = new Set();
+function alternaGrupo(k) { gruposAbertos.has(k) ? gruposAbertos.delete(k) : gruposAbertos.add(k); renderAll(); }
 
 let vinculando = null;
 function listaDoTipo(month, tipo) { return tipo === 'expense' ? month.expenses : tipo === 'pix' ? month.pix : month.income; }
