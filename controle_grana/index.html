@@ -740,7 +740,7 @@
       <div class="form-row two-uneven" style="align-items:end">
         <div class="form-group" style="margin-bottom:0">
           <label class="form-label">A partir de</label>
-          <input class="form-control" type="date" id="banco-desde" onchange="mudaDesdeBanco(this.value)">
+          <input class="form-control" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" id="banco-desde" oninput="mascaraData(this)" onchange="mudaDesdeBanco(this.value)">
         </div>
         <button class="btn btn-ghost" onclick="rodaBanco(true)" title="Buscar agora" style="justify-content:center"><i class="fa-solid fa-rotate"></i></button>
       </div>
@@ -2482,7 +2482,7 @@ function renderBancoAjustes() {
   if (!el) return;
   const b = bancoEstado();
   document.getElementById('banco-ativo').checked = !!b.ativo;
-  document.getElementById('banco-desde').value = b.desde || new Date().toISOString().slice(0, 10);
+  document.getElementById('banco-desde').value = dataBR(b.desde || hojeISO());
   document.getElementById('banco-desde').disabled = !!b.ultimaBusca;
   let txt = '';
   if (!sync.ativo()) txt = 'Sincronia desligada';
@@ -2496,16 +2496,32 @@ function renderBancoAjustes() {
 function ligaBanco(on) {
   const b = bancoEstado();
   b.ativo = on;
-  if (on && !b.ultimaBusca) b.desde = document.getElementById('banco-desde').value || new Date().toISOString().slice(0, 10);
+  if (on && !b.ultimaBusca) b.desde = dataISO(document.getElementById('banco-desde').value) || hojeISO();
   save();
   renderBancoAjustes();
   if (on) rodaBanco(true);
 }
 
+function hojeISO() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function dataBR(iso) { const [a, m, d] = String(iso).split('-'); return d && m && a ? `${d}/${m}/${a}` : ''; }
+function dataISO(br) {
+  const m = String(br).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) return '';
+  const d = new Date(+m[3], +m[2] - 1, +m[1]);
+  return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1 ? `${m[3]}-${m[2]}-${m[1]}` : '';
+}
+function mascaraData(el) {
+  const n = el.value.replace(/\D/g, '').slice(0, 8);
+  el.value = n.length > 4 ? `${n.slice(0, 2)}/${n.slice(2, 4)}/${n.slice(4)}` : n.length > 2 ? `${n.slice(0, 2)}/${n.slice(2)}` : n;
+}
 function mudaDesdeBanco(v) {
   const b = bancoEstado();
   if (b.ultimaBusca) return;
-  b.desde = v; save();
+  const iso = dataISO(v);
+  if (iso) { b.desde = iso; save(); }
 }
 
 // ===== GASTOS FATURAS =====
