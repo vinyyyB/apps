@@ -138,7 +138,10 @@ async function atualizaItens(env) {
     });
     const j = await r.json().catch(() => ({}));
     if (r.ok || r.status === 409) await env.DADOS.put(marca, '1', { expirationTtl: 3600 });
-    saida.push({ item: itemId, pedido: r.ok, status: j.status || '', motivo: r.ok ? '' : (j.code || j.message || ('erro ' + r.status)) });
+    else if (r.status === 400) await env.DADOS.put(marca, '1', { expirationTtl: 24 * 3600 });
+    // conexão do Meu Pluggy não aceita PATCH (MEU_PLUGGY_ITEM_UPDATE_NOT_ALLOWED): quem atualiza é o próprio Meu Pluggy
+    const meuPluggy = !r.ok && /MEU_PLUGGY/i.test(JSON.stringify(j));
+    saida.push({ item: itemId, pedido: r.ok, meuPluggy, status: j.status || '', motivo: r.ok ? '' : String(j.codeDescription || j.code || j.message || ('erro ' + r.status)) });
   }
   return { itens: saida };
 }
