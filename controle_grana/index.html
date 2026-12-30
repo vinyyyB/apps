@@ -613,6 +613,14 @@
   #vinc-lista { max-height: 50vh; overflow-y: auto; }
   .regra { display: grid; grid-template-columns: 1fr 1fr 30px; gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
   .regra .regra-loja { grid-column: 1 / -1; font-size: 12px; color: var(--text2); }
+  .limite { display: grid; grid-template-columns: minmax(0,1fr) 130px; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .limite .form-control { padding: 8px 10px; text-align: right; }
+  .limite span { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .edita-est { background: none; border: none; padding: 0 4px; color: var(--accent); font-size: 11px; cursor: pointer; }
+  .grupo-cab .col.est.tem { color: var(--text); font-weight: 600; }
+  .grupo-cab .col.passou { color: var(--danger); }
+  .col-st { min-width: 0; }
+  .col-st .badge { max-width: 100%; white-space: normal; line-height: 1.25; border-radius: 10px; }
   .regra.dois { grid-template-columns: 1fr 30px; }
   .regra .form-control { padding: 7px 9px; font-size: 13px; }
   #regras-lista, #regras-tipos { max-height: 42vh; overflow-y: auto; }
@@ -847,6 +855,17 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-limites">
+  <div class="modal" style="max-width:420px">
+    <h3><i class="fa-solid fa-tags"></i> Estimado por categoria</h3>
+    <div id="limites-lista"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-limites')">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvaLimites()">Salvar</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-regras">
   <div class="modal" style="max-width:520px">
     <h3><i class="fa-solid fa-wand-magic-sparkles"></i> Regras do banco</h3>
@@ -1032,7 +1051,7 @@
     </div>
     <div id="exp-status" class="so-edicao" style="margin-bottom:6px"></div>
     <div class="modal-actions">
-      <button class="btn btn-danger so-edicao" onclick=\"apagaDaEdicao('expense', event)\" title="Excluir"><i class="fa-solid fa-trash"></i></button>
+      <button class="btn btn-danger so-edicao" onclick="apagaDaEdicao('expense', event)" title="Excluir"><i class="fa-solid fa-trash"></i></button>
       <button class="btn btn-ghost so-edicao" onclick="somaDaEdicao('expense')"><i class="fa-solid fa-plus"></i> Somar</button>
       <span style="flex:1"></span>
       <button class="btn btn-ghost" onclick="closeExpenseModal()">Cancelar</button>
@@ -1063,7 +1082,7 @@
       <input class="form-control" id="ref-obs" type="text" placeholder="opcional">
     </div>
     <div class="modal-actions">
-      <button class="btn btn-danger so-edicao" onclick=\"apagaDaEdicao('refund', event)\" title="Excluir"><i class="fa-solid fa-trash"></i></button>
+      <button class="btn btn-danger so-edicao" onclick="apagaDaEdicao('refund', event)" title="Excluir"><i class="fa-solid fa-trash"></i></button>
       <span style="flex:1"></span>
       <button class="btn btn-ghost" onclick="closeRefundModal()">Cancelar</button>
       <button class="btn btn-primary" onclick="saveRefund()">Salvar</button>
@@ -1099,7 +1118,7 @@
       </label>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-danger so-edicao" onclick=\"apagaDaEdicao('pix', event)\" title="Excluir"><i class="fa-solid fa-trash"></i></button>
+      <button class="btn btn-danger so-edicao" onclick="apagaDaEdicao('pix', event)" title="Excluir"><i class="fa-solid fa-trash"></i></button>
       <button class="btn btn-ghost so-edicao" onclick="somaDaEdicao('pix')"><i class="fa-solid fa-plus"></i> Somar</button>
       <span style="flex:1"></span>
       <button class="btn btn-ghost" onclick="closePixModal()">Cancelar</button>
@@ -1123,8 +1142,14 @@
       <label class="form-label">Observação</label>
       <input class="form-control" id="inc-obs" type="text" placeholder="opcional">
     </div>
+    <div class="form-group">
+      <label class="form-label" style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+        <input type="checkbox" id="inc-fixed" style="width:16px;height:16px;">
+        <span><i class="fa-solid fa-thumbtack" style="color:#5ca1fc"></i> Entrada recorrente (repete todo mês)</span>
+      </label>
+    </div>
     <div class="modal-actions">
-      <button class="btn btn-danger so-edicao" onclick=\"apagaDaEdicao('income', event)\" title="Excluir"><i class="fa-solid fa-trash"></i></button>
+      <button class="btn btn-danger so-edicao" onclick="apagaDaEdicao('income', event)" title="Excluir"><i class="fa-solid fa-trash"></i></button>
       <span style="flex:1"></span>
       <button class="btn btn-ghost" onclick="closeIncomeModal()">Cancelar</button>
       <button class="btn btn-primary" onclick="saveIncome()">Salvar</button>
@@ -1923,7 +1948,11 @@ function renderAll() {
   if (cartaoFiltro && cartaoFiltro !== '_sem' && !getCartao(cartaoFiltro)) cartaoFiltro = null;
 
   const num = v => Number(v) || 0;
-  const totalEstimated = month.expenses.reduce((s, e) => s + num(e.estimated), 0);
+  // categoria com valor definido vale esse valor, e as linhas dela são só os gastos de dentro
+  const limites = limitesDe(month);
+  const estPorCat = {};
+  month.expenses.forEach(e => { const n = getCategory(e.categoryId || e.category).name; estPorCat[n] = (estPorCat[n] || 0) + num(e.estimated); });
+  const totalEstimated = Object.values({ ...estPorCat, ...limites }).reduce((s, v) => s + v, 0);
   // o + soma só no Real: quando ele passa do Futuro, a sobra desconta o que já foi gasto
   const previsto = e => e.refund ? num(e.future) : Math.max(num(e.future), num(e.actual));
   const totalFuture = month.expenses.reduce((s, e) => s + previsto(e), 0);
@@ -2021,14 +2050,15 @@ function renderAll() {
       if (!porCat.has(c.name)) porCat.set(c.name, { cat: c, itens: [] });
       porCat.get(c.name).itens.push(x);
     });
+    if (abaLista === 'cartao' && !cartaoFiltro) data.categories.forEach(c => { if (limites[c.name] && !porCat.has(c.name)) porCat.set(c.name, { cat: c, itens: [] }); });
     return [...porCat.values()].sort((a, b) => a.cat.name.localeCompare(b.cat.name)).map(g => {
       const fechado = !gruposAbertos.has(abaLista + ':' + g.cat.name);
       g.itens.sort((a, b) => (!!a.refund - !!b.refund) || a.name.localeCompare(b.name));
       return `
         <div class="grupo${fechado ? ' fechado' : ''}">
           <div class="grupo-cab${abaLista === 'cartao' ? '' : ' um'}" onclick="alternaGrupo('${esc(abaLista + ':' + g.cat.name)}')">
-            <span class="grupo-nome"><span class="ponto" style="background:${g.cat.color}"></span>${h(g.cat.name)} <small>${g.itens.length}</small></span>
-            ${cabecalho(g.itens)}
+            <span class="grupo-nome"><span class="ponto" style="background:${g.cat.color}"></span>${h(g.cat.name)}${g.itens.length ? ` <small>${g.itens.length}</small>` : ''}</span>
+            ${cabecalho(g.itens, g.cat)}
             <i class="fa-solid fa-chevron-down grupo-seta"></i>
           </div>
           <div class="grupo-itens">${g.itens.map(x => linha(x) + painelTx(x)).join('')}</div>
@@ -2040,12 +2070,16 @@ function renderAll() {
     const itens = cartaoFiltro ? doCartao(cartaoFiltro) : month.expenses;
     const t = { e: 0, f: 0, a: 0 };
     itens.forEach(e => { t.e += num(e.estimated); t.f += num(e.future); t.a += num(e.actual); });
-    resumo = `<div class="trio"><div><span>Estimado</span><b>${fmtCurto(t.e)}</b></div><div><span>Futuro</span><b class="warn">${fmtCurto(t.f)}</b></div><div><span>Real</span><b>${fmtCurto(t.a)}</b></div></div>`;
+    if (!cartaoFiltro) t.e = totalEstimated;
+    resumo = `<div class="trio"><div><span>Estimado<button class="edita-est" title="Estimado por categoria" onclick="openLimites()"><i class="fa-solid fa-pen"></i></button></span><b>${fmtCurto(t.e)}</b></div><div><span>Futuro</span><b class="warn">${fmtCurto(t.f)}</b></div><div><span>Real</span><b>${fmtCurto(t.a)}</b></div></div>`;
     lista = `<div class="cols-cab"><span>Descrição</span><span>Estimado</span><span>Futuro</span><span>Real</span><span>Status</span><span></span></div>` +
-      grupos(itens, g => {
+      grupos(itens, (g, cat) => {
         const s = { e: 0, f: 0, a: 0 };
         g.forEach(e => { s.e += num(e.estimated); s.f += num(e.future); s.a += num(e.actual); });
-        return `<span class="col est">${fmtCurto(s.e)}</span><span class="col fut">${fmtCurto(s.f)}</span><span class="col real">${fmtCurto(s.a)}</span><span class="col-st"></span>`;
+        const lim = cartaoFiltro ? 0 : limites[cat.name];
+        if (!lim) return `<span class="col est">${fmtCurto(s.e)}</span><span class="col fut">${fmtCurto(s.f)}</span><span class="col real">${fmtCurto(s.a)}</span><span class="col-st"></span>`;
+        const resta = Math.round((lim - g.reduce((x, e) => x + previsto(e), 0)) * 100) / 100;
+        return `<span class="col est tem">${fmtCurto(lim)}</span><span class="col fut">${fmtCurto(s.f)}</span><span class="col real${resta < 0 ? ' passou' : ''}">${fmtCurto(s.a)}<small class="so-cel">de ${fmtCurto(lim)}</small></span><span class="col-st">${resta < 0 ? `<span class="badge above">Passou ${fmtCurto(-resta)}</span>` : ''}</span>`;
       }, e => {
         const cartao = getCartao(e.cartaoId);
         const sub = [cartoes().length > 1 && !cartaoFiltro && cartao ? cartao.nome : '', datasBanco(e), e.obs].filter(Boolean).map(h).join(' · ');
@@ -2079,7 +2113,7 @@ function renderAll() {
     resumo = `<div class="trio"><div><span>Entradas</span><b class="pos">${fmtCurto(totalIncome)}</b></div></div>`;
     lista = month.income.map(i => `
         <div class="linha cols um" onclick="editIncome('${i.id}')">
-          <div class="linha-txt"><div class="linha-nome">${h(i.name)}${marcaBanco(i)}</div>${subLinha(i)}</div>
+          <div class="linha-txt"><div class="linha-nome">${h(i.name)}${i.isFixed ? ' <i class="fa-solid fa-thumbtack" style="color:#5ca1fc;font-size:10px"></i>' : ''}${marcaBanco(i)}</div>${subLinha(i)}</div>
           <span class="col real pos">+ ${fmtCurto(i.value)}</span>
           ${acoes('income', i, false)}
         </div>` + painelTx(i)).join('');
@@ -2125,6 +2159,41 @@ function renderAll() {
       </div>
     </div>
   `;
+}
+
+// ===== ESTIMADO POR CATEGORIA =====
+// month.limites = { idDaCategoria: valor }
+function limitesDe(month) {
+  const out = {};
+  data.categories.forEach(c => { const v = Number((month.limites || {})[c.id]) || 0; if (v > 0) out[c.name] = v; });
+  return out;
+}
+function mascaraDinheiro(el) {
+  const val = el.value.replace(/\D/g, '');
+  el.value = val ? (Number(val) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
+}
+function openLimites() {
+  const month = data.months.find(m => m.id === currentMonth);
+  const lim = month.limites || {};
+  document.getElementById('limites-lista').innerHTML = data.categories.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `
+    <label class="limite"><span><i class="ponto" style="background:${c.color}"></i>${h(c.name)}</span><input class="form-control" type="text" inputmode="numeric" id="lim-${c.id}" placeholder="0,00" oninput="mascaraDinheiro(this)"></label>`).join('')
+    || '<div class="lista-vazia">Nenhuma categoria</div>';
+  data.categories.forEach(c => setMoneyValue('lim-' + c.id, Number(lim[c.id]) || ''));
+  openModal('modal-limites');
+}
+function salvaLimites() {
+  const month = data.months.find(m => m.id === currentMonth);
+  const depois = data.months.slice(data.months.indexOf(month) + 1).filter(m => !m.archived);
+  data.categories.forEach(c => {
+    const antes = Number((month.limites || {})[c.id]) || 0, v = getMoneyValue('lim-' + c.id);
+    if (v === antes) return;
+    // os meses seguintes que já existem acompanham, menos os que ele mudou à parte
+    [month, ...depois.filter(m => (Number((m.limites || {})[c.id]) || 0) === antes)].forEach(m => {
+      m.limites = m.limites || {};
+      if (v) m.limites[c.id] = v; else delete m.limites[c.id];
+    });
+  });
+  save(); closeModal('modal-limites'); renderAll();
 }
 
 function mudaAba(id) { abaLista = id; renderAll(); }
@@ -2422,11 +2491,44 @@ function createMonth() {
   save(); closeModal('modal-month'); document.getElementById('new-month-name').value = ''; renderAll();
 }
 
+function copiaRecorrente(i) {
+  const ts = Date.now();
+  return { id: genId(), name: i.name, value: i.value, obs: i.obs || '', isFixed: true, previsto: true, edits: [], ts, updatedAt: ts };
+}
+// Marcou ou desmarcou como recorrente: vale também pros meses seguintes que já existem.
+// Só tira o que ainda é previsão, nunca o que já caiu.
+function espalhaRecorrente(month, item, nome) {
+  const igual = x => x.name.toLowerCase() === nome.toLowerCase();
+  data.months.slice(data.months.indexOf(month) + 1).forEach(m => {
+    if (m.archived) return;
+    if (!item.isFixed) m.income = m.income.filter(x => !(x.previsto && igual(x)));
+    else if (!m.income.some(igual)) m.income.push(copiaRecorrente(item));
+  });
+}
+// O valor copiado do mês anterior é previsão: quando o banco traz o de verdade, ele
+// entra no lugar em vez de somar. Guarda o previsto pra dar pra desfazer.
+function trocaPrevisto(item, vinculo) {
+  if (!item.previsto) return 0;
+  const antes = Number(item.value) || 0;
+  item.banco = item.banco || { chaves: [] };
+  item.banco.previsto = vinculo ? 0 : antes;
+  delete item.previsto;
+  if (!vinculo) item.value = 0;
+  return vinculo ? 0 : antes;
+}
+function voltaPrevisto(item) {
+  if (!item.banco || item.banco.previsto === undefined) return;
+  item.value = Math.round(((Number(item.value) || 0) + item.banco.previsto) * 100) / 100;
+  item.previsto = true;
+  delete item.banco.previsto;
+}
+
 function montaMes(name, clone) {
   const newMonth = { id: genId(), name, closingDay: diaFechamento(), expenses: [], pix: [], income: [] };
 
   if (clone && data.months.length > 0) {
     const lastMonth = data.months[data.months.length - 1];
+    if (lastMonth.limites) newMonth.limites = { ...lastMonth.limites };
     
     lastMonth.expenses.forEach(e => {
       if (e.refund) return; // estorno vale só pro mês em que foi lançado
@@ -2462,10 +2564,12 @@ function montaMes(name, clone) {
       if (p.isFixed) {
         const cloneTs = Date.now();
         newMonth.pix.push({
-            ...p, id: genId(), edits: [], obs: p.obs, banco: undefined, ts: cloneTs, updatedAt: cloneTs
+            ...p, id: genId(), edits: [], obs: p.obs, banco: undefined, previsto: true, ts: cloneTs, updatedAt: cloneTs
         });
       }
     });
+
+    lastMonth.income.forEach(i => { if (i.isFixed) newMonth.income.push(copiaRecorrente(i)); });
   }
 
   return newMonth;
@@ -2653,6 +2757,7 @@ function lancaTransacao(t) {
   const igual = (a, c) => Math.abs(a - c) < 0.005;
   // guarda o que veio do banco em cada linha, pra dar pra desfazer
   const marca = (item, vinculo, criado) => {
+    if (vinculo) trocaPrevisto(item, true);
     item.banco = item.banco || { chaves: [] };
     item.banco.txs = item.banco.txs || [];
     if (criado) item.banco.criado = true;
@@ -2665,8 +2770,9 @@ function lancaTransacao(t) {
   const soltoManual = (item, campo) => r2((Number(item[campo]) || 0) - jaDoBanco(item));
   const ensina = item => { if (!b.regras[chave]) b.regras[chave] = { nome: semParcela(item.name), categoryId: item.categoryId || '' }; lembraTipos(item, item.categoryId); };
   const soma = (item, campo) => {
+    const previsto = trocaPrevisto(item);
     item[campo] = r2((Number(item[campo]) || 0) + v);
-    (item.edits = item.edits || []).push({ diff: v, ts: now });
+    (item.edits = item.edits || []).push({ diff: r2(v - previsto), ts: now });
     item.updatedAt = now;
   };
 
@@ -2737,6 +2843,7 @@ function desfazBanco() {
       item[campo] = r2((Number(item[campo]) || 0) - somado);
       if (campo === 'actual' && !item.refund) item.future = Math.max(r2((Number(item.future) || 0) - (item.banco.criado ? somado : 0)), 0);
       const criado = item.banco.criado;
+      voltaPrevisto(item);
       delete item.banco;
       return !(criado && Math.abs(Number(item[campo]) || 0) < 0.005);
     });
@@ -2762,11 +2869,14 @@ function juntaSeRepetido(lista, item, campos) {
   const outro = lista.find(x => x !== item && !x.refund && !item.refund && x.name.toLowerCase() === item.name.toLowerCase());
   if (!outro) return false;
   const now = Date.now();
+  const previsto = item.banco ? trocaPrevisto(outro) : 0;
+  if (item.isFixed) outro.isFixed = true;
   // soma o que já caiu; o Futuro planejado da linha de destino continua valendo
   campos.forEach(c => { outro[c] = Math.round(((Number(outro[c]) || 0) + (Number(item[c]) || 0)) * 100) / 100; });
   if ('future' in outro) outro.future = Math.max(Number(outro.future) || 0, Number(outro.actual) || 0);
   const somado = Number(item.actual ?? item.value) || 0;
-  if (somado) (outro.edits = outro.edits || []).push({ diff: somado, ts: now });
+  const mudou = Math.round((somado - previsto) * 100) / 100;
+  if (mudou) (outro.edits = outro.edits || []).push({ diff: mudou, ts: now });
   if (item.banco) {
     outro.banco = outro.banco || { chaves: [] };
     item.banco.chaves.forEach(k => { if (!outro.banco.chaves.includes(k)) outro.banco.chaves.push(k); });
@@ -3183,8 +3293,10 @@ function soltaTx(month, itemId, txId) {
   if (!x.vinculo) {
     l.it[l.campo] = r2((Number(l.it[l.campo]) || 0) - x.v);
     if (l.campo === 'actual' && l.it.banco.criado) l.it.future = Math.max(r2((Number(l.it.future) || 0) - x.v), l.it.actual);
-    (l.it.edits = l.it.edits || []).push({ diff: -x.v, ts: Date.now() });
+    const previsto = l.it.banco.txs.length ? 0 : (l.it.banco.previsto || 0);
+    (l.it.edits = l.it.edits || []).push({ diff: r2(previsto - x.v), ts: Date.now() });
   }
+  if (!l.it.banco.txs.length) voltaPrevisto(l.it);
   l.it.updatedAt = Date.now();
   if (l.it.banco.criado && !l.it.banco.txs.length && Math.abs(Number(l.it[l.campo]) || 0) < 0.005) l.lista.splice(l.lista.indexOf(l.it), 1);
   return { x, tipo: l.tipo };
@@ -3236,9 +3348,10 @@ function moverTx(destinoId) {
       : { id: genId(), name: nome, categoryId: catOrigem, value: 0, obs: '', ts: Date.now(), updatedAt: Date.now() };
     origem.lista.push(dest);
   }
+  const previsto = trocaPrevisto(dest);
   dest[origem.campo] = r2((Number(dest[origem.campo]) || 0) + x.v);
   if (origem.campo === 'actual') dest.future = Math.max(Number(dest.future) || 0, dest.actual);
-  (dest.edits = dest.edits || []).push({ diff: x.v, ts: Date.now() });
+  (dest.edits = dest.edits || []).push({ diff: r2(x.v - previsto), ts: Date.now() });
   dest.updatedAt = Date.now();
   dest.banco = dest.banco || { chaves: [] };
   dest.banco.txs = (dest.banco.txs || []).concat({ ...x, vinculo: false });
@@ -3302,6 +3415,7 @@ function vincular(destinoId) {
   if (mesmoValor) {
     // o valor já estava lançado à mão no destino: só passa o vínculo e some com a cópia
     if (item.banco) {
+      trocaPrevisto(destino, true);
       destino.banco = destino.banco || { chaves: [], txs: [] };
       destino.banco.txs = (destino.banco.txs || []).concat((item.banco.txs || []).map(x => ({ ...x, vinculo: true })));
       item.banco.chaves.forEach(k => { if (!destino.banco.chaves.includes(k)) destino.banco.chaves.push(k); });
@@ -3602,6 +3716,7 @@ function openIncomeModal() {
   editingIncomeId = null;
   document.getElementById('modal-income-title').innerHTML = '<i class="fa-solid fa-sack-dollar"></i> Adicionar Entrada';
   ['inc-name','inc-value','inc-obs'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('inc-fixed').checked = false;
   marcaEdicao('modal-income', false); openModal('modal-income');
 }
 function closeIncomeModal() { editingIncomeId = null; closeModal('modal-income'); }
@@ -3615,6 +3730,7 @@ function editIncome(id) {
   document.getElementById('inc-name').value = inc.name;
   setMoneyValue('inc-value', inc.value);
   document.getElementById('inc-obs').value = inc.obs || '';
+  document.getElementById('inc-fixed').checked = !!inc.isFixed;
   marcaEdicao('modal-income', true); openModal('modal-income');
 }
 
@@ -3622,6 +3738,7 @@ function saveIncome() {
   const name = document.getElementById('inc-name').value.trim();
   const value = getMoneyValue('inc-value');
   const obs = document.getElementById('inc-obs').value.trim();
+  const isFixed = document.getElementById('inc-fixed').checked;
   if (!name) return aviso('Coloca a fonte!');
 
   const month = data.months.find(m => m.id === currentMonth);
@@ -3637,13 +3754,16 @@ function saveIncome() {
       const edits = oldObj.edits || [];
       if (diff !== 0) edits.push({ diff, ts: Date.now() });
 
-      month.income[idx] = { ...oldObj, name, value, obs, edits, updatedAt: Date.now() };
+      const novo = month.income[idx] = { ...oldObj, name, value, obs, isFixed, edits, updatedAt: Date.now() };
+      if (!!oldObj.isFixed !== isFixed) espalhaRecorrente(month, novo, isFixed ? name : oldObj.name);
       aprendeRegra(oldObj, name, '');
       if (oldObj.banco) juntaSeRepetido(month.income, month.income[idx], ['value']);
     }
   } else {
     const now = Date.now();
-    month.income.push({ id: genId(), name, value, obs, ts: now, updatedAt: now });
+    const novo = { id: genId(), name, value, obs, isFixed, ts: now, updatedAt: now };
+    month.income.push(novo);
+    if (isFixed) espalhaRecorrente(month, novo, name);
   }
   save(); closeIncomeModal(); renderAll();
 }
