@@ -613,6 +613,14 @@
   #vinc-lista { max-height: 50vh; overflow-y: auto; }
   .regra { display: grid; grid-template-columns: 1fr 1fr 30px; gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
   .regra .regra-loja { grid-column: 1 / -1; font-size: 12px; color: var(--text2); }
+  .limite { display: grid; grid-template-columns: minmax(0,1fr) 130px; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .limite .form-control { padding: 8px 10px; text-align: right; }
+  .limite span { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .edita-est { background: none; border: none; padding: 0 4px; color: var(--accent); font-size: 11px; cursor: pointer; }
+  .grupo-cab .col.est.tem { color: var(--text); font-weight: 600; }
+  .grupo-cab .col.passou { color: var(--danger); }
+  .col-st { min-width: 0; }
+  .col-st .badge { max-width: 100%; white-space: normal; line-height: 1.25; border-radius: 10px; }
   .regra.dois { grid-template-columns: 1fr 30px; }
   .regra .form-control { padding: 7px 9px; font-size: 13px; }
   #regras-lista, #regras-tipos { max-height: 42vh; overflow-y: auto; }
@@ -844,6 +852,17 @@
     </div>
     <div id="mover-lista"></div>
     <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal('modal-mover')">Fechar</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-limites">
+  <div class="modal" style="max-width:420px">
+    <h3><i class="fa-solid fa-tags"></i> Estimado por categoria</h3>
+    <div id="limites-lista"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-limites')">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvaLimites()">Salvar</button>
+    </div>
   </div>
 </div>
 
@@ -1929,7 +1948,11 @@ function renderAll() {
   if (cartaoFiltro && cartaoFiltro !== '_sem' && !getCartao(cartaoFiltro)) cartaoFiltro = null;
 
   const num = v => Number(v) || 0;
-  const totalEstimated = month.expenses.reduce((s, e) => s + num(e.estimated), 0);
+  // categoria com valor definido vale esse valor, e as linhas dela são só os gastos de dentro
+  const limites = limitesDe(month);
+  const estPorCat = {};
+  month.expenses.forEach(e => { const n = getCategory(e.categoryId || e.category).name; estPorCat[n] = (estPorCat[n] || 0) + num(e.estimated); });
+  const totalEstimated = Object.values({ ...estPorCat, ...limites }).reduce((s, v) => s + v, 0);
   // o + soma só no Real: quando ele passa do Futuro, a sobra desconta o que já foi gasto
   const previsto = e => e.refund ? num(e.future) : Math.max(num(e.future), num(e.actual));
   const totalFuture = month.expenses.reduce((s, e) => s + previsto(e), 0);
@@ -2027,14 +2050,15 @@ function renderAll() {
       if (!porCat.has(c.name)) porCat.set(c.name, { cat: c, itens: [] });
       porCat.get(c.name).itens.push(x);
     });
+    if (abaLista === 'cartao' && !cartaoFiltro) data.categories.forEach(c => { if (limites[c.name] && !porCat.has(c.name)) porCat.set(c.name, { cat: c, itens: [] }); });
     return [...porCat.values()].sort((a, b) => a.cat.name.localeCompare(b.cat.name)).map(g => {
       const fechado = !gruposAbertos.has(abaLista + ':' + g.cat.name);
       g.itens.sort((a, b) => (!!a.refund - !!b.refund) || a.name.localeCompare(b.name));
       return `
         <div class="grupo${fechado ? ' fechado' : ''}">
           <div class="grupo-cab${abaLista === 'cartao' ? '' : ' um'}" onclick="alternaGrupo('${esc(abaLista + ':' + g.cat.name)}')">
-            <span class="grupo-nome"><span class="ponto" style="background:${g.cat.color}"></span>${h(g.cat.name)} <small>${g.itens.length}</small></span>
-            ${cabecalho(g.itens)}
+            <span class="grupo-nome"><span class="ponto" style="background:${g.cat.color}"></span>${h(g.cat.name)}${g.itens.length ? ` <small>${g.itens.length}</small>` : ''}</span>
+            ${cabecalho(g.itens, g.cat)}
             <i class="fa-solid fa-chevron-down grupo-seta"></i>
           </div>
           <div class="grupo-itens">${g.itens.map(x => linha(x) + painelTx(x)).join('')}</div>
@@ -2046,12 +2070,16 @@ function renderAll() {
     const itens = cartaoFiltro ? doCartao(cartaoFiltro) : month.expenses;
     const t = { e: 0, f: 0, a: 0 };
     itens.forEach(e => { t.e += num(e.estimated); t.f += num(e.future); t.a += num(e.actual); });
-    resumo = `<div class="trio"><div><span>Estimado</span><b>${fmtCurto(t.e)}</b></div><div><span>Futuro</span><b class="warn">${fmtCurto(t.f)}</b></div><div><span>Real</span><b>${fmtCurto(t.a)}</b></div></div>`;
+    if (!cartaoFiltro) t.e = totalEstimated;
+    resumo = `<div class="trio"><div><span>Estimado<button class="edita-est" title="Estimado por categoria" onclick="openLimites()"><i class="fa-solid fa-pen"></i></button></span><b>${fmtCurto(t.e)}</b></div><div><span>Futuro</span><b class="warn">${fmtCurto(t.f)}</b></div><div><span>Real</span><b>${fmtCurto(t.a)}</b></div></div>`;
     lista = `<div class="cols-cab"><span>Descrição</span><span>Estimado</span><span>Futuro</span><span>Real</span><span>Status</span><span></span></div>` +
-      grupos(itens, g => {
+      grupos(itens, (g, cat) => {
         const s = { e: 0, f: 0, a: 0 };
         g.forEach(e => { s.e += num(e.estimated); s.f += num(e.future); s.a += num(e.actual); });
-        return `<span class="col est">${fmtCurto(s.e)}</span><span class="col fut">${fmtCurto(s.f)}</span><span class="col real">${fmtCurto(s.a)}</span><span class="col-st"></span>`;
+        const lim = cartaoFiltro ? 0 : limites[cat.name];
+        if (!lim) return `<span class="col est">${fmtCurto(s.e)}</span><span class="col fut">${fmtCurto(s.f)}</span><span class="col real">${fmtCurto(s.a)}</span><span class="col-st"></span>`;
+        const resta = Math.round((lim - g.reduce((x, e) => x + previsto(e), 0)) * 100) / 100;
+        return `<span class="col est tem">${fmtCurto(lim)}</span><span class="col fut">${fmtCurto(s.f)}</span><span class="col real${resta < 0 ? ' passou' : ''}">${fmtCurto(s.a)}<small class="so-cel">de ${fmtCurto(lim)}</small></span><span class="col-st"><span class="badge ${resta < 0 ? 'above' : 'ok'}">${resta < 0 ? 'Passou' : 'Resta'} ${fmtCurto(Math.abs(resta))}</span></span>`;
       }, e => {
         const cartao = getCartao(e.cartaoId);
         const sub = [cartoes().length > 1 && !cartaoFiltro && cartao ? cartao.nome : '', datasBanco(e), e.obs].filter(Boolean).map(h).join(' · ');
@@ -2131,6 +2159,41 @@ function renderAll() {
       </div>
     </div>
   `;
+}
+
+// ===== ESTIMADO POR CATEGORIA =====
+// month.limites = { idDaCategoria: valor }
+function limitesDe(month) {
+  const out = {};
+  data.categories.forEach(c => { const v = Number((month.limites || {})[c.id]) || 0; if (v > 0) out[c.name] = v; });
+  return out;
+}
+function mascaraDinheiro(el) {
+  const val = el.value.replace(/\D/g, '');
+  el.value = val ? (Number(val) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
+}
+function openLimites() {
+  const month = data.months.find(m => m.id === currentMonth);
+  const lim = month.limites || {};
+  document.getElementById('limites-lista').innerHTML = data.categories.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `
+    <label class="limite"><span><i class="ponto" style="background:${c.color}"></i>${h(c.name)}</span><input class="form-control" type="text" inputmode="numeric" id="lim-${c.id}" placeholder="0,00" oninput="mascaraDinheiro(this)"></label>`).join('')
+    || '<div class="lista-vazia">Nenhuma categoria</div>';
+  data.categories.forEach(c => setMoneyValue('lim-' + c.id, Number(lim[c.id]) || ''));
+  openModal('modal-limites');
+}
+function salvaLimites() {
+  const month = data.months.find(m => m.id === currentMonth);
+  const depois = data.months.slice(data.months.indexOf(month) + 1).filter(m => !m.archived);
+  data.categories.forEach(c => {
+    const antes = Number((month.limites || {})[c.id]) || 0, v = getMoneyValue('lim-' + c.id);
+    if (v === antes) return;
+    // os meses seguintes que já existem acompanham, menos os que ele mudou à parte
+    [month, ...depois.filter(m => (Number((m.limites || {})[c.id]) || 0) === antes)].forEach(m => {
+      m.limites = m.limites || {};
+      if (v) m.limites[c.id] = v; else delete m.limites[c.id];
+    });
+  });
+  save(); closeModal('modal-limites'); renderAll();
 }
 
 function mudaAba(id) { abaLista = id; renderAll(); }
@@ -2465,6 +2528,7 @@ function montaMes(name, clone) {
 
   if (clone && data.months.length > 0) {
     const lastMonth = data.months[data.months.length - 1];
+    if (lastMonth.limites) newMonth.limites = { ...lastMonth.limites };
     
     lastMonth.expenses.forEach(e => {
       if (e.refund) return; // estorno vale só pro mês em que foi lançado
