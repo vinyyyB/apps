@@ -588,7 +588,8 @@
   .grupo-nome small { color: var(--muted); font-weight: 500; }
   .grupo-cab .col { font-size: 13px; }
   .grupo-cab .col-st { display: none; }
-  .grupo-seta { font-size: 11px; color: var(--muted); width: 30px; text-align: center; transition: transform .15s; justify-self: end; }
+  .grupo-cab .acoes { margin: -7px 0; }
+  .grupo-seta { font-size: 11px; color: var(--muted); width: 30px; text-align: center; align-self: center; transition: transform .15s; justify-self: end; }
   .grupo.fechado .grupo-seta { transform: rotate(-90deg); }
   .grupo.fechado .grupo-itens { display: none; }
   .grupo-itens .linha { border-bottom: 1px solid var(--border); }
@@ -613,11 +614,6 @@
   #vinc-lista { max-height: 50vh; overflow-y: auto; }
   .regra { display: grid; grid-template-columns: 1fr 1fr 30px; gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
   .regra .regra-loja { grid-column: 1 / -1; font-size: 12px; color: var(--text2); }
-  .limite { display: grid; grid-template-columns: minmax(0,1fr) 130px; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
-  .limite .form-control { padding: 8px 10px; text-align: right; }
-  .limite span { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .edita-est { background: none; border: none; padding: 0 4px; color: var(--accent); font-size: 11px; cursor: pointer; }
-  .grupo-cab .col.est.tem { color: var(--text); font-weight: 600; }
   .grupo-cab .col.passou { color: var(--danger); }
   .col-st { min-width: 0; }
   .col-st .badge { max-width: 100%; white-space: normal; line-height: 1.25; border-radius: 10px; }
@@ -744,6 +740,7 @@
       <button onclick="novo('entrada')"><i class="fa-solid fa-arrow-down"></i>Entrada</button>
       <button onclick="novo('estorno')"><i class="fa-solid fa-rotate-left"></i>Estorno</button>
       <button onclick="novo('caixinha')"><i class="fa-solid fa-piggy-bank"></i>Caixinha</button>
+      <button onclick="novo('categoria')"><i class="fa-solid fa-tags"></i>Valor na categoria</button>
     </div>
     <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal('modal-novo')">Fechar</button></div>
   </div>
@@ -857,11 +854,18 @@
 
 <div class="modal-overlay" id="modal-limites">
   <div class="modal" style="max-width:420px">
-    <h3><i class="fa-solid fa-tags"></i> Estimado por categoria</h3>
-    <div id="limites-lista"></div>
+    <h3><i class="fa-solid fa-tags"></i> <span id="limite-titulo">Estimado da categoria</span></h3>
+    <div class="form-group" id="limite-qual">
+      <label class="form-label">Categoria</label>
+      <select class="form-control" id="limite-cat" onchange="mostraLimite()"></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Estimado (R$)</label>
+      <input class="form-control money-input-mask" type="text" inputmode="numeric" id="limite-valor" placeholder="0,00" onkeydown="if (event.key === 'Enter') salvaLimite()">
+    </div>
     <div class="modal-actions">
       <button class="btn btn-ghost" onclick="closeModal('modal-limites')">Cancelar</button>
-      <button class="btn btn-primary" onclick="salvaLimites()">Salvar</button>
+      <button class="btn btn-primary" onclick="salvaLimite()">Salvar</button>
     </div>
   </div>
 </div>
@@ -2059,7 +2063,7 @@ function renderAll() {
           <div class="grupo-cab${abaLista === 'cartao' ? '' : ' um'}" onclick="alternaGrupo('${esc(abaLista + ':' + g.cat.name)}')">
             <span class="grupo-nome"><span class="ponto" style="background:${g.cat.color}"></span>${h(g.cat.name)}${g.itens.length ? ` <small>${g.itens.length}</small>` : ''}</span>
             ${cabecalho(g.itens, g.cat)}
-            <i class="fa-solid fa-chevron-down grupo-seta"></i>
+            <span class="acoes">${abaLista === 'cartao' && !cartaoFiltro && data.categories.some(c => c.id === g.cat.id) ? `<button class="ac" title="Estimado da categoria" onclick="event.stopPropagation(); openLimite('${g.cat.id}')"><i class="fa-solid fa-pen"></i></button>` : ''}<i class="fa-solid fa-chevron-down grupo-seta"></i></span>
           </div>
           <div class="grupo-itens">${g.itens.map(x => linha(x) + painelTx(x)).join('')}</div>
         </div>`;
@@ -2071,7 +2075,7 @@ function renderAll() {
     const t = { e: 0, f: 0, a: 0 };
     itens.forEach(e => { t.e += num(e.estimated); t.f += num(e.future); t.a += num(e.actual); });
     if (!cartaoFiltro) t.e = totalEstimated;
-    resumo = `<div class="trio"><div><span>Estimado<button class="edita-est" title="Estimado por categoria" onclick="openLimites()"><i class="fa-solid fa-pen"></i></button></span><b>${fmtCurto(t.e)}</b></div><div><span>Futuro</span><b class="warn">${fmtCurto(t.f)}</b></div><div><span>Real</span><b>${fmtCurto(t.a)}</b></div></div>`;
+    resumo = `<div class="trio"><div><span>Estimado</span><b>${fmtCurto(t.e)}</b></div><div><span>Futuro</span><b class="warn">${fmtCurto(t.f)}</b></div><div><span>Real</span><b>${fmtCurto(t.a)}</b></div></div>`;
     lista = `<div class="cols-cab"><span>Descrição</span><span>Estimado</span><span>Futuro</span><span>Real</span><span>Status</span><span></span></div>` +
       grupos(itens, (g, cat) => {
         const s = { e: 0, f: 0, a: 0 };
@@ -2079,7 +2083,7 @@ function renderAll() {
         const lim = cartaoFiltro ? 0 : limites[cat.name];
         if (!lim) return `<span class="col est">${fmtCurto(s.e)}</span><span class="col fut">${fmtCurto(s.f)}</span><span class="col real">${fmtCurto(s.a)}</span><span class="col-st"></span>`;
         const resta = Math.round((lim - g.reduce((x, e) => x + previsto(e), 0)) * 100) / 100;
-        return `<span class="col est tem">${fmtCurto(lim)}</span><span class="col fut">${fmtCurto(s.f)}</span><span class="col real${resta < 0 ? ' passou' : ''}">${fmtCurto(s.a)}<small class="so-cel">de ${fmtCurto(lim)}</small></span><span class="col-st">${resta < 0 ? `<span class="badge above">Passou ${fmtCurto(-resta)}</span>` : ''}</span>`;
+        return `<span class="col est">${fmtCurto(lim)}</span><span class="col fut">${fmtCurto(s.f)}</span><span class="col real${resta < 0 ? ' passou' : ''}">${fmtCurto(s.a)}<small class="so-cel">de ${fmtCurto(lim)}</small></span><span class="col-st">${resta < 0 ? `<span class="badge above"><i class="fa-solid fa-triangle-exclamation"></i> Acima do limite</span>` : ''}</span>`;
       }, e => {
         const cartao = getCartao(e.cartaoId);
         const sub = [cartoes().length > 1 && !cartaoFiltro && cartao ? cartao.nome : '', datasBanco(e), e.obs].filter(Boolean).map(h).join(' · ');
@@ -2168,30 +2172,31 @@ function limitesDe(month) {
   data.categories.forEach(c => { const v = Number((month.limites || {})[c.id]) || 0; if (v > 0) out[c.name] = v; });
   return out;
 }
-function mascaraDinheiro(el) {
-  const val = el.value.replace(/\D/g, '');
-  el.value = val ? (Number(val) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
-}
-function openLimites() {
-  const month = data.months.find(m => m.id === currentMonth);
-  const lim = month.limites || {};
-  document.getElementById('limites-lista').innerHTML = data.categories.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `
-    <label class="limite"><span><i class="ponto" style="background:${c.color}"></i>${h(c.name)}</span><input class="form-control" type="text" inputmode="numeric" id="lim-${c.id}" placeholder="0,00" oninput="mascaraDinheiro(this)"></label>`).join('')
-    || '<div class="lista-vazia">Nenhuma categoria</div>';
-  data.categories.forEach(c => setMoneyValue('lim-' + c.id, Number(lim[c.id]) || ''));
+let limiteCat = null;
+function openLimite(id) {
+  if (!id && !data.categories.length) return openCatModal();
+  const sel = document.getElementById('limite-cat');
+  sel.innerHTML = data.categories.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${c.id}">${h(c.name)}</option>`).join('');
+  if (id) sel.value = id;
+  document.getElementById('limite-qual').style.display = id ? 'none' : '';
+  document.getElementById('limite-titulo').textContent = id ? getCategory(id).name : 'Estimado da categoria';
+  mostraLimite();
   openModal('modal-limites');
+  setTimeout(() => document.getElementById('limite-valor').focus(), 100);
 }
-function salvaLimites() {
+function mostraLimite() {
   const month = data.months.find(m => m.id === currentMonth);
+  limiteCat = document.getElementById('limite-cat').value;
+  setMoneyValue('limite-valor', Number((month.limites || {})[limiteCat]) || '');
+}
+function salvaLimite() {
+  const month = data.months.find(m => m.id === currentMonth), id = limiteCat;
   const depois = data.months.slice(data.months.indexOf(month) + 1).filter(m => !m.archived);
-  data.categories.forEach(c => {
-    const antes = Number((month.limites || {})[c.id]) || 0, v = getMoneyValue('lim-' + c.id);
-    if (v === antes) return;
-    // os meses seguintes que já existem acompanham, menos os que ele mudou à parte
-    [month, ...depois.filter(m => (Number((m.limites || {})[c.id]) || 0) === antes)].forEach(m => {
-      m.limites = m.limites || {};
-      if (v) m.limites[c.id] = v; else delete m.limites[c.id];
-    });
+  const antes = Number((month.limites || {})[id]) || 0, v = getMoneyValue('limite-valor');
+  // os meses seguintes que já existem acompanham, menos os que ele mudou à parte
+  if (v !== antes) [month, ...depois.filter(m => (Number((m.limites || {})[id]) || 0) === antes)].forEach(m => {
+    m.limites = m.limites || {};
+    if (v) m.limites[id] = v; else delete m.limites[id];
   });
   save(); closeModal('modal-limites'); renderAll();
 }
@@ -2211,6 +2216,7 @@ function novo(tipo) {
   else if (tipo === 'pix') openPixModal();
   else if (tipo === 'entrada') openIncomeModal();
   else if (tipo === 'estorno') openRefundModal();
+  else if (tipo === 'categoria') openLimite();
   else if (tipo === 'caixinha') {
     if (!caixinhas().length) openCaixinhaEdit();
     else openCaixinha(caixinhas()[0].id);
