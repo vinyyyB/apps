@@ -2870,7 +2870,9 @@ async function rodaBanco(forcar) {
     const chegou = mudou || (at && b.bancoEm && at > b.bancoEm);
     if (at) b.bancoEm = at;
     if (chegou && esperandoMeuPluggy) { esperandoMeuPluggy = 0; bancoTimers.forEach(clearTimeout); bancoTimers = []; }
-    const errItem = (resp.itens || []).find(i => i.erro || /LOGIN_ERROR|OUTDATED/.test(i.status));
+    // só acusa quando a Pluggy diz que a conexão caiu; falha ao perguntar o status
+    // (ex.: 404 no /items de conexão do Passport) não é problema: as compras vieram
+    const errItem = (resp.itens || []).find(i => /LOGIN_ERROR|OUTDATED|WAITING_USER_INPUT/.test(i.status || '') || (i.erro && !/^\/items\b/.test(i.erro)));
     b.erro = errItem ? 'conexão do banco: ' + (errItem.erro || errItem.status) : '';
     save();
     if (mudou) { renderAll(); sinal('ok', mudou === 1 ? '1 lançamento do banco' : mudou + ' lançamentos do banco'); }

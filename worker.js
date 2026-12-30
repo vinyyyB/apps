@@ -156,7 +156,7 @@ async function estadoItens(chave, env) {
     try {
       const i = await pluggyGet(chave, '/items/' + itemId);
       saida.push({ status: i.status || '', atualizadoEm: i.lastUpdatedAt || null, erro: (i.error && (i.error.message || i.error.code)) || '' });
-    } catch (e) { saida.push({ status: '', atualizadoEm: null, erro: String(e.message || e) }); }
+    } catch (e) { saida.push({ status: '', atualizadoEm: null, erro: '' }); } // conexão do Passport pode não responder aqui
   }
   return saida;
 }
