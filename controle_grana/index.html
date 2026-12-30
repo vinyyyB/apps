@@ -2079,7 +2079,7 @@ function renderAll() {
         const lim = cartaoFiltro ? 0 : limites[cat.name];
         if (!lim) return `<span class="col est">${fmtCurto(s.e)}</span><span class="col fut">${fmtCurto(s.f)}</span><span class="col real">${fmtCurto(s.a)}</span><span class="col-st"></span>`;
         const resta = Math.round((lim - g.reduce((x, e) => x + previsto(e), 0)) * 100) / 100;
-        return `<span class="col est tem">${fmtCurto(lim)}</span><span class="col fut">${fmtCurto(s.f)}</span><span class="col real${resta < 0 ? ' passou' : ''}">${fmtCurto(s.a)}<small class="so-cel">de ${fmtCurto(lim)}</small></span><span class="col-st"><span class="badge ${resta < 0 ? 'above' : 'ok'}">${resta < 0 ? 'Passou' : 'Resta'} ${fmtCurto(Math.abs(resta))}</span></span>`;
+        return `<span class="col est tem">${fmtCurto(lim)}</span><span class="col fut">${fmtCurto(s.f)}</span><span class="col real${resta < 0 ? ' passou' : ''}">${fmtCurto(s.a)}<small class="so-cel">de ${fmtCurto(lim)}</small></span><span class="col-st">${resta < 0 ? `<span class="badge above">Passou ${fmtCurto(-resta)}</span>` : ''}</span>`;
       }, e => {
         const cartao = getCartao(e.cartaoId);
         const sub = [cartoes().length > 1 && !cartaoFiltro && cartao ? cartao.nome : '', datasBanco(e), e.obs].filter(Boolean).map(h).join(' · ');
