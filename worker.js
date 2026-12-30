@@ -113,9 +113,6 @@ function nomeDe(t, saida) {
   const outro = saida ? pd.receiver : pd.payer;
   const nome = (t.merchant && (t.merchant.name || t.merchant.businessName)) || (outro && outro.name) || '';
   if (nome) return nome;
-  // cartão do BB: "LOJA (23) CIDADE (13) BR" em campos fixos, fica só a loja
-  const fixo = String(t.description || '').match(/^(.{23}).{13} [A-Z]{2}$/);
-  if (fixo && fixo[1].trim()) return fixo[1].trim();
   return String(t.description || t.descriptionRaw || 'Sem descrição')
     .replace(ORIGEM_ENVIADO, '')
     .replace(/^(compra\s+com\s+cart[aã]o|pix\s*-\s*recebido|recebido)\s*[-–:]?\s*/i, '')
@@ -155,10 +152,18 @@ async function estadoItens(chave, env) {
   for (const itemId of itens) {
     try {
       const i = await pluggyGet(chave, '/items/' + itemId);
-      saida.push({ status: i.status || '', atualizadoEm: i.lastUpdatedAt || null, erro: (i.error && (i.error.message || i.error.code)) || '' });
-    } catch (e) { saida.push({ status: '', atualizadoEm: null, erro: '' }); } // conexão do Passport pode não responder aqui
+      saida.push({ id: itemId, status: i.status || '', atualizadoEm: i.lastUpdatedAt || null, erro: (i.error && (i.error.message || i.error.code)) || '' });
+    } catch (e) { saida.push({ id: itemId, status: '', atualizadoEm: null, erro: '' }); } // conexão do Passport pode não responder aqui
   }
   return saida;
+}
+
+// Cartão do BB vem em campos fixos "LOJA (23) CIDADE (13) BR": só a loja, pra mostrar.
+// O nome completo continua em `nome`, porque é a chave das regras do app.
+function lojaDe(t) {
+  if (t.merchant && (t.merchant.name || t.merchant.businessName)) return '';
+  const fixo = String(t.description || '').match(/^(.{23}).{13} [A-Z]{2}$/);
+  return fixo ? fixo[1].trim() : '';
 }
 
 async function buscaBanco(env, desde, criadasDesde) {
@@ -212,6 +217,8 @@ async function buscaBanco(env, desde, criadasDesde) {
             tipo,
             valor: Math.round(valor * 100) / 100,
             nome: nomeDe(t, tipo !== 'entrada'),
+            loja: lojaDe(t),
+            item: itemId,
             categoria: t.category || (t.merchant && t.merchant.category) || '',
             parcela: meta.totalInstallments > 1 ? [meta.installmentNumber || 1, meta.totalInstallments] : null,
             vencimento: (meta.billId && vencimentos[meta.billId]) || null,

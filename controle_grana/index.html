@@ -2416,7 +2416,7 @@ function createMonth() {
   const espera = bancoEstado().espera;
   bancoEstado().espera = espera.filter(t => {
     if (!lancaTransacao(t)) return true;
-    bancoEstado().vistos[t.id] = t.data; return false;
+    bancoEstado().vistos[t.id] = t.data; bancoEstado().fp[t.id] = fichaTx(t); return false;
   });
   save(); closeModal('modal-month'); document.getElementById('new-month-name').value = ''; renderAll();
 }
@@ -2452,7 +2452,7 @@ function montaMes(name, clone) {
       if (isFixa || isParcela || isFicaProMesQueVem) {
         const cloneTs = Date.now();
         newMonth.expenses.push({
-            ...e, id: genId(), name: newName, actual: 0, statusChoice: null, ts: cloneTs, updatedAt: cloneTs
+            ...e, id: genId(), name: newName, actual: 0, statusChoice: null, banco: undefined, ts: cloneTs, updatedAt: cloneTs
         });
       }
     });
@@ -2461,7 +2461,7 @@ function montaMes(name, clone) {
       if (p.isFixed) {
         const cloneTs = Date.now();
         newMonth.pix.push({
-            ...p, id: genId(), edits: [], obs: p.obs, ts: cloneTs, updatedAt: cloneTs
+            ...p, id: genId(), edits: [], obs: p.obs, banco: undefined, ts: cloneTs, updatedAt: cloneTs
         });
       }
     });
@@ -2483,7 +2483,7 @@ let bancoRodando = false;
 function bancoEstado() {
   if (!data.banco) data.banco = { ativo: false, regras: {}, vistos: {}, espera: [] };
   const b = data.banco;
-  b.regras = b.regras || {}; b.vistos = b.vistos || {}; b.espera = b.espera || [];
+  b.regras = b.regras || {}; b.vistos = b.vistos || {}; b.espera = b.espera || []; b.fp = b.fp || {};
   return b;
 }
 
@@ -2625,6 +2625,8 @@ function cartaoDaTransacao(t) {
   if (!t.conta) return null;
   let c = cartoes().find(x => x.conta === t.conta);
   if (c) return c;
+  c = t.final && cartoes().find(x => x.conta && x.final === t.final && !contasNoFeed.has(x.conta));
+  if (c) { c.conta = t.conta; return c; }
   const soltos = cartoes().filter(x => !x.conta);
   c = soltos.find(x => t.final && x.final === t.final) || (soltos.length === 1 && !soltos[0].final && !cartoes().some(x => x.conta) ? soltos[0] : null);
   if (c) { c.conta = t.conta; if (!c.final && t.final) c.final = t.final; return c; }
@@ -2641,8 +2643,8 @@ function lancaTransacao(t) {
   if (!month.pix) month.pix = [];
   const b = bancoEstado();
   const chave = chaveLoja(t.nome);
-  const regra = b.regras[chave] || {};
-  const nome = regra.nome || nomeBonito(t.nome);
+  const regra = b.regras[chave] || (t.loja && b.regras[chaveLoja(t.loja)]) || {};
+  const nome = regra.nome || nomeBonito(t.loja || t.nome);
   const categoryId = regra.categoryId || (b.porTipo || {})[t.categoria] || '';
   const v = Number(t.valor) || 0;
   const now = Date.now();
@@ -2655,7 +2657,7 @@ function lancaTransacao(t) {
     if (criado) item.banco.criado = true;
     if (!item.banco.chaves.includes(chave)) item.banco.chaves.push(chave);
     if (t.categoria) { item.banco.tipos = item.banco.tipos || []; if (!item.banco.tipos.includes(t.categoria)) item.banco.tipos.push(t.categoria); }
-    item.banco.txs.push({ id: t.id, v, vinculo: !!vinculo, d: t.data, n: t.nome });
+    item.banco.txs.push({ id: t.id, v, vinculo: !!vinculo, d: t.data, n: t.nome, ...(t.loja ? { l: t.loja } : {}) });
   };
   const jaDoBanco = item => ((item.banco && item.banco.txs) || []).reduce((s, x) => s + x.v, 0);
   // valor lançado à mão que ainda não foi casado com nada do banco
@@ -2685,7 +2687,8 @@ function lancaTransacao(t) {
     else {
       // 2) previsto e ainda não caiu (Futuro − Real = valor): soma no Real
       exp = month.expenses.find(e => doCartao(e) && igual(r2((Number(e.future) || 0) - (Number(e.actual) || 0)), v))
-         || month.expenses.find(e => doCartao(e) && e.name.toLowerCase() === linha.toLowerCase());
+         || month.expenses.find(e => doCartao(e) && e.name.toLowerCase() === linha.toLowerCase())
+         || (!regra.nome && !t.parcela && month.expenses.find(e => doCartao(e) && e.name.toLowerCase() === nomeBonito(t.nome).toLowerCase()));
       if (exp) {
         soma(exp, 'actual');
         exp.future = Math.max(Number(exp.future) || 0, exp.actual);
@@ -2742,7 +2745,7 @@ function desfazBanco() {
   });
   caixinhas().forEach(c => { c.movs = (c.movs || []).filter(x => !x.banco); });
   const b = bancoEstado();
-  b.vistos = {}; b.espera = []; b.ultimaBusca = null; b.erro = '';
+  b.vistos = {}; b.fp = {}; b.espera = []; b.ultimaBusca = null; b.erro = '';
 }
 
 // Chamado ao salvar a edição de uma linha que veio do banco
@@ -2826,8 +2829,118 @@ async function pedeAtualizacao(manual) {
   }
 }
 
-async function rodaBanco(forcar) {
+// ===== CONEXÃO TROCADA =====
+// Reconectar o banco na Pluggy cria uma conexão nova: as MESMAS compras voltam
+// com outro id (e o cartão com outra conta). Aqui elas são reconhecidas por
+// data + valor + loja, e só trocam de id em vez de entrar de novo.
+let contasNoFeed = new Set();
+const grupoTx = tipo => tipo === 'cartao' ? 'c' : tipo === 'estorno' ? 'e' : (tipo === 'pix' || tipo === 'guardar') ? 's' : 'n';
+const fichaTx = t => ({ d: t.data, g: grupoTx(t.tipo), v: Number(t.valor) || 0, k: chaveLoja(t.nome), c: t.conta || '', i: t.item || '' });
+function mesmaLoja(a, b) {
+  if (a === b) return true;
+  const [curto, longo] = a.length < b.length ? [a, b] : [b, a];
+  return !!curto && / br$/.test(longo) && longo.startsWith(curto);   // "loja" x "loja cidade br"
+}
+// Tudo que já entrou do banco: id → { d, g, v, ks, c, i }
+function registroBanco() {
+  const b = bancoEstado(), reg = new Map();
+  const poe = (id, d, g, v, ks, c) => {
+    const f = b.fp[id];
+    if (!reg.has(id)) reg.set(id, f ? { id, d: f.d, g: f.g, v: f.v, ks: [f.k], c: f.c, i: f.i } : { id, d, g, v: Math.abs(v), ks, c, i: '' });
+  };
+  data.months.forEach(m => {
+    [[m.expenses, 'c'], [m.pix || [], 's'], [m.income, 'n']].forEach(([lista, g]) => lista.forEach(it => ((it.banco && it.banco.txs) || []).forEach(x =>
+      poe(x.id, x.d || b.vistos[x.id] || '', it.refund ? 'e' : g, x.v, x.n ? [chaveLoja(x.n)] : (it.banco.chaves || []), (getCartao(it.cartaoId) || {}).conta || ''))));
+  });
+  caixinhas().forEach(cx => (cx.movs || []).forEach(x => { if (x.banco && x.tx) poe(x.tx, b.vistos[x.tx] || '', x.valor > 0 ? 's' : 'n', x.valor, [chaveLoja(x.obs)], ''); }));
+  Object.keys(b.fp).forEach(id => poe(id));
+  return reg;
+}
+const mesmaCompra = (r, f) => r.d === f.d && r.g === f.g && Math.abs(r.v - f.v) < 0.005 && r.ks.some(k => mesmaLoja(k, f.k));
+function trocaIdTx(velho, novo, data_) {
   const b = bancoEstado();
+  data.months.forEach(m => [...m.expenses, ...(m.pix || []), ...m.income].forEach(it => ((it.banco && it.banco.txs) || []).forEach(x => { if (x.id === velho) x.id = novo; })));
+  caixinhas().forEach(cx => (cx.movs || []).forEach(x => { if (x.tx === velho) x.tx = novo; }));
+  delete b.vistos[velho]; delete b.fp[velho];
+  b.vistos[novo] = data_;
+}
+// Das novas, separa as que são compra antiga com id trocado. Devolve só as novas de verdade.
+function reconheceTrocadas(novas, feed) {
+  const b = bancoEstado(), ids = new Set(feed.map(t => t.id));
+  const livres = [...registroBanco().values()].filter(r => !ids.has(r.id));
+  if (!livres.length) return novas;
+  return novas.filter(t => {
+    const f = fichaTx(t);
+    // mesma conta/conexão = compra repetida de verdade (dois cafés iguais no dia)
+    const i = livres.findIndex(r => mesmaCompra(r, f) && !(f.c && r.c === f.c) && !(f.i && r.i === f.i));
+    if (i < 0) return true;
+    const [r] = livres.splice(i, 1);
+    trocaIdTx(r.id, t.id, t.data);
+    b.fp[t.id] = f;
+    if (f.c && r.c && !cartoes().some(c => c.conta === f.c)) { const c = cartoes().find(c => c.conta === r.c); if (c) c.conta = f.c; }
+    return false;
+  });
+}
+
+// Conserto de quem já ficou com compra dobrada por ter trocado de conexão antes disso existir
+async function juntaDobradas() {
+  let b = bancoEstado();
+  if (b.dobradasOk || !b.ativo || !sync.ativo()) return;
+  // mês criado copiando o anterior levava junto as compras do banco (o valor não): tira a cópia
+  const jaVi = new Set();
+  data.months.forEach(m => [...m.expenses, ...(m.pix || []), ...m.income].forEach(it => {
+    if (it.banco && it.banco.txs) it.banco.txs = it.banco.txs.filter(x => !jaVi.has(x.id) && jaVi.add(x.id));
+  }));
+  const pares = ids => {
+    const regs = [...registroBanco().values()].filter(r => r.d), out = [];
+    const velhos = regs.filter(r => !ids || !ids.has(r.id)), novos = regs.filter(r => !ids || ids.has(r.id));
+    const usado = new Set();
+    velhos.forEach(v => {
+      if (usado.has(v.id)) return;
+      const n = novos.find(n => n.id !== v.id && !usado.has(n.id) && v.ks.some(k => mesmaCompra(n, { ...v, k })));
+      if (n) { usado.add(v.id); usado.add(n.id); out.push([v, n]); }
+    });
+    return out;
+  };
+  const suspeitas = pares(null);
+  if (!suspeitas.length) { b.dobradasOk = 1; save(); return; }
+  // a lista completa da conexão atual diz qual das duas é a antiga
+  let feed;
+  try {
+    const c = sync.config();
+    const desde = suspeitas.map(([v]) => v.d).sort()[0];
+    const r = await fetchComPrazo(c.url.replace(/\/+$/, '') + '/grana/banco?desde=' + desde, { headers: { 'x-codigo': c.codigo }, cache: 'no-store' }, 45000);
+    if (!r.ok) return;
+    feed = (await r.json()).transacoes || [];
+  } catch (e) { return; }
+  if (!feed.length) return;
+  b = bancoEstado();
+  const lista = pares(new Set(feed.map(t => t.id)));
+  if (!lista.length) { b.dobradasOk = 1; save(); return; }
+  const n = lista.length;
+  const ok = await popup({ msg: (n === 1 ? '1 compra repetida' : n + ' compras repetidas') + ' por causa da troca de conexão do banco. Juntar?', ok: 'Juntar', cancelar: 'Deixar assim' });
+  b = bancoEstado();
+  b.dobradasOk = 1;
+  if (ok) {
+    lista.forEach(([v, nv]) => {
+      data.months.forEach(m => [...m.expenses, ...(m.pix || []), ...m.income].forEach(it => { if (it.banco && (it.banco.txs || []).some(x => x.id === nv.id)) soltaTx(m, it.id, nv.id); }));
+      caixinhas().forEach(cx => { cx.movs = (cx.movs || []).filter(x => x.tx !== nv.id); });
+      trocaIdTx(v.id, nv.id, v.d);
+      const cv = v.c && cartoes().find(c => c.conta === v.c), cn = nv.c && cartoes().find(c => c.conta === nv.c);
+      if (cv && cn && cv !== cn) {
+        data.months.forEach(m => m.expenses.forEach(e => { if (e.cartaoId === cn.id) e.cartaoId = cv.id; }));
+        cartoes().splice(cartoes().indexOf(cn), 1);
+        if (cartaoFiltro === cn.id) cartaoFiltro = null;
+        cv.conta = nv.c;
+      }
+    });
+    sinal('ok', n === 1 ? '1 repetida juntada' : n + ' repetidas juntadas');
+  }
+  save(); renderAll();
+}
+
+async function rodaBanco(forcar) {
+  let b = bancoEstado();
   if (!b.ativo || bancoRodando || !sync.ativo()) return;
   if (!forcar && b.ultimaBusca && Date.now() - b.ultimaBusca < BANCO_INTERVALO) return;
   bancoRodando = true;
@@ -2839,19 +2952,37 @@ async function rodaBanco(forcar) {
       : 'desde=' + b.desde;
     const r = await fetchComPrazo(c.url.replace(/\/+$/, '') + '/grana/banco?' + q, { headers: { 'x-codigo': c.codigo }, cache: 'no-store' }, 45000);
     const resp = await r.json().catch(() => ({}));
+    b = bancoEstado();   // a sincronia pode ter trocado os dados enquanto o banco respondia
     if (!r.ok) { b.erro = resp.erro || ('erro ' + r.status); sync.salvarQuieto(); return; }
 
-    const novas = (resp.transacoes || []).filter(t => t.data >= b.desde && !b.vistos[t.id] && !b.espera.some(e => e.id === t.id));
+    // conexão trocada na Cloudflare: olha tudo desde o começo, não só o que chegou agora
+    const conexao = (resp.itens || []).map(i => i.id).filter(Boolean).sort().join(',');
+    let feed = resp.transacoes || [];
+    if (conexao && b.conexao && conexao !== b.conexao && b.ultimaBusca) {
+      const r2 = await fetchComPrazo(c.url.replace(/\/+$/, '') + '/grana/banco?desde=' + b.desde, { headers: { 'x-codigo': c.codigo }, cache: 'no-store' }, 45000);
+      if (!r2.ok) throw new Error('banco');
+      feed = (await r2.json()).transacoes || [];
+      b = bancoEstado();
+    }
+    if (conexao) b.conexao = conexao;
+    contasNoFeed = new Set(feed.map(t => t.conta).filter(Boolean));
+    const noFeed = new Set(feed.map(t => t.id));
+    const novas = reconheceTrocadas(feed.filter(t => t.data >= b.desde && !b.vistos[t.id] && !b.espera.some(e => e.id === t.id)), feed);
+    // parada na espera com id antigo e chegando de novo com o novo: fica só a nova
+    novas.forEach(t => {
+      const f = fichaTx(t), i = b.espera.findIndex(e => { const g = fichaTx(e); return !noFeed.has(e.id) && mesmaCompra({ ...g, ks: [g.k] }, f) && !(f.c && g.c === f.c); });
+      if (i >= 0) b.espera.splice(i, 1);
+    });
     const fila = b.espera.concat(novas);
     let mudou = 0;
     b.espera = [];
     fila.forEach(t => {
-      if (lancaTransacao(t)) { b.vistos[t.id] = t.data; mudou++; }
+      if (lancaTransacao(t)) { b.vistos[t.id] = t.data; b.fp[t.id] = fichaTx(t); mudou++; }
       else b.espera.push(t);
     });
     // esquece o que é velho demais pra voltar
     const limite = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
-    Object.keys(b.vistos).forEach(id => { if (b.vistos[id] < limite) delete b.vistos[id]; });
+    Object.keys(b.vistos).forEach(id => { if (b.vistos[id] < limite) { delete b.vistos[id]; delete b.fp[id]; } });
     b.espera = b.espera.filter(t => t.data >= limite);
 
     b.ultimaBusca = resp.em || Date.now();
@@ -2880,7 +3011,7 @@ function renderBancoAjustes() {
   document.getElementById('banco-ativo').checked = !!b.ativo;
   document.getElementById('banco-desde').value = dataBR(b.desde || hojeISO());
   document.getElementById('banco-desfazer').style.display = b.ultimaBusca ? '' : 'none';
-  document.getElementById('banco-corpo').style.display = b.ativo ? '' : 'none';
+  document.querySelector('#banco-corpo .banco-card').style.display = b.ativo ? '' : 'none';   // a data fica: escolhe antes de ligar
   const quando = iso => {
     const d = new Date(iso), hoje = new Date();
     const ontem = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 1);
@@ -2997,7 +3128,7 @@ function painelTx(item) {
     const d = x.d || vistos[x.id] || '';
     return `<div class="tx">
       <span class="tx-d">${d ? d.slice(8, 10) + '/' + d.slice(5, 7) : ''}</span>
-      <span class="tx-n">${x.n ? h(nomeBonito(x.n)) : (buscandoNomes ? '…' : '—')}${x.vinculo ? ' <span class="chip roxo">já lançado</span>' : ''}</span>
+      <span class="tx-n">${x.n ? h(nomeBonito(x.l || x.n)) : (buscandoNomes ? '…' : '—')}${x.vinculo ? ' <span class="chip roxo">já lançado</span>' : ''}</span>
       <span class="tx-v">${fmtCurto(Math.abs(x.v))}</span>
       <span class="acoes">
         <button class="ac" title="Mover pra outra linha" onclick="openMoverTx('${item.id}', '${x.id}')"><i class="fa-solid fa-arrow-right-arrow-left"></i></button>
@@ -3071,8 +3202,8 @@ function openMoverTx(itemId, txId) {
   if (!l) return;
   const x = l.it.banco.txs.find(t => t.id === txId);
   movendo = { itemId, txId };
-  document.getElementById('mover-origem').textContent = (x.n ? nomeBonito(x.n) : 'compra') + ' · ' + fmtCurto(Math.abs(x.v));
-  document.getElementById('mover-nova').value = x.n ? nomeBonito(x.n) : '';
+  document.getElementById('mover-origem').textContent = (x.n ? nomeBonito(x.l || x.n) : 'compra') + ' · ' + fmtCurto(Math.abs(x.v));
+  document.getElementById('mover-nova').value = x.n ? nomeBonito(x.l || x.n) : '';
   const outros = l.lista.filter(o => o.id !== itemId && !o.refund);
   const porCat = new Map();
   outros.forEach(o => {
@@ -3583,7 +3714,7 @@ if (data.months.length) currentMonth = data.months[data.months.length-1].id;
 renderAll();
 
 /* puxa do servidor e passa a ouvir (volta de aba, reconexão) */
-sync.iniciar().then(() => { rodaBanco(); pedeAtualizacao(false); });
+sync.iniciar().then(async () => { pedeAtualizacao(false); await rodaBanco(); juntaDobradas(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => { rodaBanco(Date.now() < esperandoMeuPluggy); pedeAtualizacao(false); }, Date.now() < esperandoMeuPluggy ? 500 : 3000); });
 
 </script>
