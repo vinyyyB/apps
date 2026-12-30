@@ -2773,15 +2773,31 @@ function juntaSeRepetido(lista, item, campos) {
 const BANCO_PEDIDO = 4 * 3600 * 1000;   // pede busca nova à Pluggy no máx a cada 4h sozinho
 let bancoTimers = [];
 let bancoPedindo = false;
+const MEU_PLUGGY = 'https://meu.pluggy.ai';
+let esperandoMeuPluggy = 0;   // até quando fica conferindo depois de mandar pro Meu Pluggy
 async function atualizaBanco() {
   const b = bancoEstado();
   if (!b.ativo) { openSettingsModal(); return; }
+  if (b.meuPluggy) { abreMeuPluggy(); return; }
   await pedeAtualizacao(true);
   rodaBanco(true);
+  if (b.meuPluggy && await perguntar('Esse banco é atualizado pelo Meu Pluggy. Abrir o Meu Pluggy pra atualizar?')) abreMeuPluggy();
+}
+// Conexão do Meu Pluggy só atualiza lá (sozinha 1x por dia, ou quando você
+// atualiza a conexão no site). O app fica conferindo por 10 min enquanto isso.
+function abreMeuPluggy() {
+  window.open(MEU_PLUGGY, '_blank', 'noopener');
+  esperandoMeuPluggy = Date.now() + 10 * 60e3;
+  bancoTimers.forEach(clearTimeout);
+  bancoTimers = [];
+  for (let s = 20; s <= 600; s += 20) bancoTimers.push(setTimeout(() => rodaBanco(true), s * 1000));
+  bancoTimers.push(setTimeout(renderBancoAjustes, 600e3 + 500));
+  renderBancoAjustes();
 }
 async function pedeAtualizacao(manual) {
   const b = bancoEstado();
   if (!b.ativo || !sync.ativo()) return;
+  if (b.meuPluggy) return;
   if (!manual && b.pedidoEm && Date.now() - b.pedidoEm < BANCO_PEDIDO) return;
   const btn = document.getElementById('btn-banco');
   if (btn) btn.classList.add('girando');
@@ -2791,6 +2807,10 @@ async function pedeAtualizacao(manual) {
     const r = await fetch(c.url.replace(/\/+$/, '') + '/grana/banco/atualizar', { headers: { 'x-codigo': c.codigo }, cache: 'no-store' });
     const resp = await r.json().catch(() => ({}));
     if (!r.ok) { if (manual) sinal('erro', resp.erro || 'banco: erro ' + r.status); return; }
+    const itens = resp.itens || [];
+    if (itens.length && itens.every(i => i.meuPluggy || (!i.pedido && i.motivo !== 'espera 1h'))) {
+      b.meuPluggy = true; sync.salvarQuieto(); renderBancoAjustes(); return;
+    }
     b.pedidoEm = Date.now();
     sync.salvarQuieto();
     // a Pluggy leva uns minutos pra trazer do banco: busca de novo depois
@@ -2866,11 +2886,12 @@ function renderBancoAjustes() {
     if (d.toDateString() === ontem.toDateString()) return 'ontem às ' + hora;
     return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' + hora;
   };
-  const buscando = bancoRodando || bancoPedindo || (b.pedidoEm && Date.now() - b.pedidoEm < 8 * 60e3 && !(b.bancoEm && new Date(b.bancoEm) > b.pedidoEm));
+  const noMeuPluggy = b.meuPluggy && Date.now() < esperandoMeuPluggy;
+  const buscando = noMeuPluggy || bancoRodando || bancoPedindo || (b.pedidoEm && Date.now() - b.pedidoEm < 8 * 60e3 && !(b.bancoEm && new Date(b.bancoEm) > b.pedidoEm));
   let txt = '', cor = 'ok';
   if (!sync.ativo()) { txt = 'Sincronia desligada'; cor = 'erro'; }
   else if (b.erro) { txt = b.erro; cor = 'erro'; }
-  else if (buscando) { txt = 'Buscando no banco…'; cor = 'busca'; }
+  else if (buscando) { txt = noMeuPluggy ? 'Esperando o Meu Pluggy…' : 'Buscando no banco…'; cor = 'busca'; }
   else if (b.bancoEm) txt = 'Banco atualizado ' + quando(b.bancoEm);
   else if (b.ultimaBusca) { txt = 'Conferido ' + quando(b.ultimaBusca); cor = 'velho'; }
   else { txt = 'Ainda não buscou'; cor = 'velho'; }
@@ -2878,9 +2899,10 @@ function renderBancoAjustes() {
   el.textContent = txt;
   document.getElementById('banco-ponto').className = 'banco-ponto ' + cor;
   const bt = document.getElementById('banco-atualizar');
-  bt.disabled = !!buscando;
-  bt.classList.toggle('girando', !!buscando);
-  bt.querySelector('span').textContent = buscando ? 'Buscando…' : 'Atualizar agora';
+  bt.disabled = !!buscando && !noMeuPluggy;
+  bt.classList.toggle('girando', !!buscando && !noMeuPluggy);
+  bt.querySelector('i').className = 'fa-solid ' + (b.meuPluggy ? 'fa-arrow-up-right-from-square' : 'fa-rotate');
+  bt.querySelector('span').textContent = b.meuPluggy ? 'Atualizar no Meu Pluggy' : (buscando ? 'Buscando…' : 'Atualizar agora');
 }
 
 async function ligaBanco(on) {
@@ -3559,7 +3581,7 @@ renderAll();
 
 /* puxa do servidor e passa a ouvir (volta de aba, reconexão) */
 sync.iniciar().then(() => { rodaBanco(); pedeAtualizacao(false); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => { rodaBanco(); pedeAtualizacao(false); }, 3000); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => { rodaBanco(Date.now() < esperandoMeuPluggy); pedeAtualizacao(false); }, Date.now() < esperandoMeuPluggy ? 500 : 3000); });
 
 </script>
 
