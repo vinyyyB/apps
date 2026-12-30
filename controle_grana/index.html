@@ -2493,7 +2493,12 @@ function chaveLoja(nome) {
 }
 
 function nomeBonito(nome) {
-  const s = String(nome || '').trim();
+  // cartão do BB vem como "OUTRO BAR CWB          CURITIBA      BR": fica só a loja
+  // (campos fixos: loja 23, cidade 13, país 2)
+  const bruto = String(nome || '');
+  const fixo = bruto.match(/^(.{23}).{13} [A-Z]{2}$/);
+  const partes = bruto.trim().split(/\s{2,}/);
+  const s = (fixo ? fixo[1] : partes.length >= 2 && /^[A-Z]{2}$/.test(partes[partes.length - 1]) ? partes[0] : partes.join(' ')).trim();
   if (s !== s.toUpperCase()) return s;
   return s.toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
 }
@@ -2773,26 +2778,15 @@ function juntaSeRepetido(lista, item, campos) {
 const BANCO_PEDIDO = 4 * 3600 * 1000;   // pede busca nova à Pluggy no máx a cada 4h sozinho
 let bancoTimers = [];
 let bancoPedindo = false;
-const MEU_PLUGGY = 'https://meu.pluggy.ai';
+const MEU_PLUGGY = 'https://passport.pluggy.ai';
 let esperandoMeuPluggy = 0;   // até quando fica conferindo depois de mandar pro Meu Pluggy
 async function atualizaBanco() {
   const b = bancoEstado();
   if (!b.ativo) { openSettingsModal(); return; }
-  if (b.meuPluggy) { abreMeuPluggy(); return; }
-  await pedeAtualizacao(true);
-  rodaBanco(true);
-  if (b.meuPluggy && await perguntar('Esse banco é atualizado pelo Meu Pluggy. Abrir o Meu Pluggy pra atualizar?')) abreMeuPluggy();
-}
-// Conexão do Meu Pluggy só atualiza lá (sozinha 1x por dia, ou quando você
-// atualiza a conexão no site). O app fica conferindo por 10 min enquanto isso.
-function abreMeuPluggy() {
-  window.open(MEU_PLUGGY, '_blank', 'noopener');
-  esperandoMeuPluggy = Date.now() + 10 * 60e3;
-  bancoTimers.forEach(clearTimeout);
-  bancoTimers = [];
-  for (let s = 20; s <= 600; s += 20) bancoTimers.push(setTimeout(() => rodaBanco(true), s * 1000));
-  bancoTimers.push(setTimeout(renderBancoAjustes, 600e3 + 500));
-  renderBancoAjustes();
+  // conexão do Passport não aceita pedido de atualização: só puxa o que a Pluggy já tem
+  if (!b.meuPluggy) await pedeAtualizacao(true);
+  await rodaBanco(true);
+  if (!b.erro) sinal('ok', 'Banco conferido');
 }
 // fetch que desiste sozinho: nunca deixa o "Buscando" preso
 function fetchComPrazo(url, opts, ms) {
@@ -2865,7 +2859,9 @@ async function rodaBanco(forcar) {
     const chegou = mudou || (at && b.bancoEm && at > b.bancoEm);
     if (at) b.bancoEm = at;
     if (chegou && esperandoMeuPluggy) { esperandoMeuPluggy = 0; bancoTimers.forEach(clearTimeout); bancoTimers = []; }
-    const errItem = (resp.itens || []).find(i => i.erro || /LOGIN_ERROR|OUTDATED/.test(i.status));
+    // só acusa quando a Pluggy diz que a conexão caiu; falha ao perguntar o status
+    // (ex.: 404 no /items de conexão do Passport) não é problema: as compras vieram
+    const errItem = (resp.itens || []).find(i => /LOGIN_ERROR|OUTDATED|WAITING_USER_INPUT/.test(i.status || '') || (i.erro && !/^\/items\b/.test(i.erro)));
     b.erro = errItem ? 'conexão do banco: ' + (errItem.erro || errItem.status) : '';
     save();
     if (mudou) { renderAll(); sinal('ok', mudou === 1 ? '1 lançamento do banco' : mudou + ' lançamentos do banco'); }
@@ -2898,7 +2894,7 @@ function renderBancoAjustes() {
   let txt = '', cor = 'ok';
   if (!sync.ativo()) { txt = 'Sincronia desligada'; cor = 'erro'; }
   else if (b.erro) { txt = b.erro; cor = 'erro'; }
-  else if (buscando) { txt = noMeuPluggy ? 'Esperando o Meu Pluggy…' : 'Buscando no banco…'; cor = 'busca'; }
+  else if (buscando) { txt = noMeuPluggy ? 'Esperando o Pluggy Passport…' : 'Buscando no banco…'; cor = 'busca'; }
   else if (b.bancoEm) txt = 'Banco atualizado ' + quando(b.bancoEm);
   else if (b.ultimaBusca) { txt = 'Conferido ' + quando(b.ultimaBusca); cor = 'velho'; }
   else { txt = 'Ainda não buscou'; cor = 'velho'; }
@@ -2908,8 +2904,8 @@ function renderBancoAjustes() {
   const bt = document.getElementById('banco-atualizar');
   bt.disabled = !!buscando && !noMeuPluggy;
   bt.classList.toggle('girando', !!buscando && !noMeuPluggy);
-  bt.querySelector('i').className = 'fa-solid ' + (b.meuPluggy ? 'fa-arrow-up-right-from-square' : 'fa-rotate');
-  bt.querySelector('span').textContent = b.meuPluggy ? 'Atualizar no Meu Pluggy' : (buscando ? 'Buscando…' : 'Atualizar agora');
+  bt.querySelector('i').className = 'fa-solid fa-rotate';
+  bt.querySelector('span').textContent = buscando ? 'Buscando…' : 'Atualizar agora';
 }
 
 async function ligaBanco(on) {

@@ -113,6 +113,9 @@ function nomeDe(t, saida) {
   const outro = saida ? pd.receiver : pd.payer;
   const nome = (t.merchant && (t.merchant.name || t.merchant.businessName)) || (outro && outro.name) || '';
   if (nome) return nome;
+  // cartão do BB: "LOJA (23) CIDADE (13) BR" em campos fixos, fica só a loja
+  const fixo = String(t.description || '').match(/^(.{23}).{13} [A-Z]{2}$/);
+  if (fixo && fixo[1].trim()) return fixo[1].trim();
   return String(t.description || t.descriptionRaw || 'Sem descrição')
     .replace(ORIGEM_ENVIADO, '')
     .replace(/^(compra\s+com\s+cart[aã]o|pix\s*-\s*recebido|recebido)\s*[-–:]?\s*/i, '')
@@ -153,7 +156,7 @@ async function estadoItens(chave, env) {
     try {
       const i = await pluggyGet(chave, '/items/' + itemId);
       saida.push({ status: i.status || '', atualizadoEm: i.lastUpdatedAt || null, erro: (i.error && (i.error.message || i.error.code)) || '' });
-    } catch (e) { saida.push({ status: '', atualizadoEm: null, erro: String(e.message || e) }); }
+    } catch (e) { saida.push({ status: '', atualizadoEm: null, erro: '' }); } // conexão do Passport pode não responder aqui
   }
   return saida;
 }
