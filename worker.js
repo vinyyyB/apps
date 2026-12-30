@@ -24,6 +24,8 @@
  * BANCO (opcional, Open Finance pelo Meu Pluggy):
  *   GET /<app>/banco?desde=AAAA-MM-DD        -> transações a partir da data
  *   GET /<app>/banco?criadasDesde=<ISO>      -> só as que chegaram depois
+ *   GET /<app>/banco/atualizar               -> pede pra Pluggy buscar no banco agora
+ *                                               (sozinha ela só busca 1x por dia; máx 1x/h por conexão)
  *   Secrets: PLUGGY_CLIENT_ID, PLUGGY_CLIENT_SECRET,
  *            PLUGGY_ITEMS  (ids das conexões, separados por vírgula)
  *            PLUGGY_CODIGO (só esse código de sincronia enxerga o banco)
@@ -119,6 +121,40 @@ function nomeDe(t, saida) {
     .replace(/\s{2,}/g, ' ').trim() || 'Sem descrição';
 }
 
+// A Pluggy só busca no banco 1x por dia sozinha. Isso pede uma busca agora.
+// Ela aceita no máximo 1 por hora por conexão, e o Open Finance tem limite
+// mensal (~240 buscas de transações), então o app chama com parcimônia.
+async function atualizaItens(env) {
+  const chave = await chavePluggy(env);
+  const itens = env.PLUGGY_ITEMS.split(',').map(s => s.trim()).filter(Boolean);
+  const saida = [];
+  for (const itemId of itens) {
+    const marca = '_pluggy:upd:' + itemId;
+    if (await env.DADOS.get(marca)) { saida.push({ item: itemId, pedido: false, motivo: 'espera 1h' }); continue; }
+    const r = await fetch(PLUGGY + '/items/' + itemId, {
+      method: 'PATCH',
+      headers: { 'X-API-KEY': chave, 'content-type': 'application/json' },
+      body: '{}'
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok || r.status === 409) await env.DADOS.put(marca, '1', { expirationTtl: 3600 });
+    saida.push({ item: itemId, pedido: r.ok, status: j.status || '', motivo: r.ok ? '' : (j.code || j.message || ('erro ' + r.status)) });
+  }
+  return { itens: saida };
+}
+
+async function estadoItens(chave, env) {
+  const itens = env.PLUGGY_ITEMS.split(',').map(s => s.trim()).filter(Boolean);
+  const saida = [];
+  for (const itemId of itens) {
+    try {
+      const i = await pluggyGet(chave, '/items/' + itemId);
+      saida.push({ status: i.status || '', atualizadoEm: i.lastUpdatedAt || null, erro: (i.error && (i.error.message || i.error.code)) || '' });
+    } catch (e) { saida.push({ status: '', atualizadoEm: null, erro: String(e.message || e) }); }
+  }
+  return saida;
+}
+
 async function buscaBanco(env, desde, criadasDesde) {
   const chave = await chavePluggy(env);
   const hoje = new Date().toISOString().slice(0, 10);
@@ -184,7 +220,7 @@ async function buscaBanco(env, desde, criadasDesde) {
       }
     }
   }
-  return { transacoes: saida, em: Date.now() };
+  return { transacoes: saida, em: Date.now(), itens: await estadoItens(chave, env) };
 }
 
 export default {
@@ -212,6 +248,7 @@ export default {
         return resposta({ erro: 'banco nao liberado pra esse codigo' }, 403);
       try {
         const q = new URL(req.url).searchParams;
+        if (partes[2] === 'atualizar') return resposta(await atualizaItens(env));
         return resposta(await buscaBanco(env, q.get('desde'), q.get('criadasDesde')));
       } catch (e) {
         return resposta({ erro: 'pluggy: ' + (e.message || e) }, 502);

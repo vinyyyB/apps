@@ -654,6 +654,9 @@
   .selo-fatura.aberta i:first-child { color: #5ff0c8; }
   .selo-fatura.hoje { background: rgba(255,181,71,.22); border-color: rgba(255,181,71,.6); }
   .selo-fatura.fechada { background: rgba(255,77,106,.22); border-color: rgba(255,77,106,.6); }
+
+  #btn-banco.girando i { animation: gira 1s linear infinite; }
+  @keyframes gira { to { transform: rotate(360deg); } }
 </style>
 </head>
 <body>
@@ -691,6 +694,7 @@
     <button class="ic" onclick="openSidebar()" title="Meses e opções"><i class="fa-solid fa-bars"></i></button>
     <button class="topo-mes" onclick="openSidebar()"><span id="topo-mes-nome">Grana</span><i class="fa-solid fa-chevron-down"></i></button>
     <div class="topo-acoes">
+      <button class="ic" id="btn-banco" onclick="atualizaBanco()" title="Atualizar do banco" style="display:none"><i class="fa-solid fa-rotate"></i></button>
       <a href="../" class="ic" title="Voltar pros apps"><i class="fa-solid fa-house"></i></a>
       <button class="ic" onclick="openSettingsModal()" title="Ajustes"><i class="fa-solid fa-gear"></i></button>
     </div>
@@ -876,7 +880,7 @@
           <label class="form-label">A partir de</label>
           <input class="form-control" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" id="banco-desde" oninput="mascaraData(this)" onchange="mudaDesdeBanco(this.value)">
         </div>
-        <button class="btn btn-ghost" onclick="rodaBanco(true)" title="Buscar agora" style="justify-content:center"><i class="fa-solid fa-rotate"></i></button>
+        <button class="btn btn-ghost" onclick="atualizaBanco()" title="Buscar agora" style="justify-content:center"><i class="fa-solid fa-rotate"></i></button>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px">
         <div id="banco-status" style="font-size:12px"></div>
@@ -1879,6 +1883,7 @@ function iconeLinha(icone, cor) {
 }
 
 function renderAll() {
+  const bb = document.getElementById('btn-banco'); if (bb) bb.style.display = bancoEstado().ativo ? '' : 'none';
   renderTabs();
   renderSidebarDrawer();
   populateCategorySelects();
@@ -2383,11 +2388,20 @@ document.querySelectorAll('.modal-overlay').forEach(el => {
 // ===== CRIAR MÊS (COM CLONE DE FIXAS, PARCELAS E ADIADOS) =====
 function createMonth() {
   const name = document.getElementById('new-month-name').value.trim();
-  const closingDay = diaFechamento();
   if (!name) { aviso('Coloca o nome do mês!'); return; }
-  
-  const newMonth = { id: genId(), name, closingDay, expenses: [], pix: [], income: [] };
-  const clone = document.getElementById('clone-last').checked;
+  const newMonth = montaMes(name, document.getElementById('clone-last').checked);
+  data.months.push(newMonth);
+  currentMonth = newMonth.id;
+  const espera = bancoEstado().espera;
+  bancoEstado().espera = espera.filter(t => {
+    if (!lancaTransacao(t)) return true;
+    bancoEstado().vistos[t.id] = t.data; return false;
+  });
+  save(); closeModal('modal-month'); document.getElementById('new-month-name').value = ''; renderAll();
+}
+
+function montaMes(name, clone) {
+  const newMonth = { id: genId(), name, closingDay: diaFechamento(), expenses: [], pix: [], income: [] };
 
   if (clone && data.months.length > 0) {
     const lastMonth = data.months[data.months.length - 1];
@@ -2432,14 +2446,7 @@ function createMonth() {
     });
   }
 
-  data.months.push(newMonth);
-  currentMonth = newMonth.id;
-  const espera = bancoEstado().espera;
-  bancoEstado().espera = espera.filter(t => {
-    if (!lancaTransacao(t)) return true;
-    bancoEstado().vistos[t.id] = t.data; return false;
-  });
-  save(); closeModal('modal-month'); document.getElementById('new-month-name').value = ''; renderAll();
+  return newMonth;
 }
 
 // ===== BANCO AUTOMÁTICO (Open Finance) =====
@@ -2545,7 +2552,27 @@ function openNovoMes() {
   openModal('modal-month');
 }
 
+// O banco trouxe algo de um mês que ainda não existe: cria o mês seguinte
+// sozinho (com fixas e parcelas, igual o Novo mês). Só o mês logo depois do último.
+function mesNovoPraTransacao(t) {
+  const [a, mo, d] = t.data.split('-').map(Number);
+  let mes = mo - 1, ano = a;
+  if ((t.tipo === 'cartao' || t.tipo === 'estorno') && d > diaFechamento()) { mes++; if (mes > 11) { mes = 0; ano++; } }
+  const ult = data.months.map(m => mesAnoDe(m.name)).filter(Boolean).sort((p, q) => (p.ano - q.ano) || (p.mes - q.mes)).pop();
+  if (!ult) return null;
+  const seguinte = ult.mes === 11 ? { mes: 0, ano: ult.ano + 1 } : { mes: ult.mes + 1, ano: ult.ano };
+  if (seguinte.mes !== mes || seguinte.ano !== ano) return null;
+  const m = montaMes(nomeDoMes(mes, ano), true);
+  data.months.push(m);
+  sinal('ok', m.name + ' criado');
+  return m;
+}
+
 function mesDaTransacao(t, cartao) {
+  return mesDaTransacaoExistente(t, cartao) || mesNovoPraTransacao(t);
+}
+
+function mesDaTransacaoExistente(t, cartao) {
   const meses = data.months.map(m => ({ m, f: fechamentoDe(m) })).filter(x => x.f);
   if (!meses.length) return data.months[data.months.length - 1] || null;
   const [a, mo, d] = t.data.split('-').map(Number);
@@ -2722,6 +2749,38 @@ function juntaSeRepetido(lista, item, campos) {
   return true;
 }
 
+const BANCO_PEDIDO = 4 * 3600 * 1000;   // pede busca nova à Pluggy no máx a cada 4h sozinho
+let bancoTimers = [];
+async function atualizaBanco() {
+  const b = bancoEstado();
+  if (!b.ativo) { openSettingsModal(); return; }
+  await pedeAtualizacao(true);
+  rodaBanco(true);
+}
+async function pedeAtualizacao(manual) {
+  const b = bancoEstado();
+  if (!b.ativo || !sync.ativo()) return;
+  if (!manual && b.pedidoEm && Date.now() - b.pedidoEm < BANCO_PEDIDO) return;
+  const btn = document.getElementById('btn-banco');
+  if (btn) btn.classList.add('girando');
+  try {
+    const c = sync.config();
+    const r = await fetch(c.url.replace(/\/+$/, '') + '/grana/banco/atualizar', { headers: { 'x-codigo': c.codigo }, cache: 'no-store' });
+    const resp = await r.json().catch(() => ({}));
+    if (!r.ok) { if (manual) sinal('erro', resp.erro || 'banco: erro ' + r.status); return; }
+    b.pedidoEm = Date.now();
+    sync.salvarQuieto();
+    // a Pluggy leva uns minutos pra trazer do banco: busca de novo depois
+    bancoTimers.forEach(clearTimeout);
+    bancoTimers = [60, 180, 420].map(s => setTimeout(() => rodaBanco(true), s * 1000));
+    if (manual) sinal('ok', (resp.itens || []).some(i => i.pedido) ? 'Buscando no banco…' : 'Banco já atualizado há pouco');
+  } catch (e) {
+    if (manual) sinal('erro', 'sem conexão');
+  } finally {
+    setTimeout(() => btn && btn.classList.remove('girando'), 1500);
+  }
+}
+
 async function rodaBanco(forcar) {
   const b = bancoEstado();
   if (!b.ativo || bancoRodando || !sync.ativo()) return;
@@ -2750,7 +2809,10 @@ async function rodaBanco(forcar) {
     b.espera = b.espera.filter(t => t.data >= limite);
 
     b.ultimaBusca = resp.em || Date.now();
-    b.erro = '';
+    const at = (resp.itens || []).map(i => i.atualizadoEm).filter(Boolean).sort().pop();
+    if (at) b.bancoEm = at;
+    const errItem = (resp.itens || []).find(i => i.erro || /LOGIN_ERROR|OUTDATED/.test(i.status));
+    b.erro = errItem ? 'conexão do banco: ' + (errItem.erro || errItem.status) : '';
     save();
     if (mudou) { renderAll(); sinal('ok', mudou === 1 ? '1 lançamento do banco' : mudou + ' lançamentos do banco'); }
   } catch (e) {
@@ -2771,7 +2833,7 @@ function renderBancoAjustes() {
   let txt = '';
   if (!sync.ativo()) txt = 'Sincronia desligada';
   else if (b.erro) txt = b.erro;
-  else if (b.ultimaBusca) txt = 'Última busca ' + new Date(b.ultimaBusca).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  else if (b.bancoEm || b.ultimaBusca) txt = 'Banco atualizado ' + new Date(b.bancoEm || b.ultimaBusca).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   if (b.espera.length) txt += (txt ? ' · ' : '') + b.espera.length + ' sem mês';
   el.textContent = txt;
   el.style.color = b.erro ? 'var(--danger)' : 'var(--muted)';
@@ -3452,8 +3514,8 @@ if (data.months.length) currentMonth = data.months[data.months.length-1].id;
 renderAll();
 
 /* puxa do servidor e passa a ouvir (volta de aba, reconexão) */
-sync.iniciar().then(() => rodaBanco());
-document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => rodaBanco(), 3000); });
+sync.iniciar().then(() => { rodaBanco(); pedeAtualizacao(false); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => { rodaBanco(); pedeAtualizacao(false); }, 3000); });
 
 </script>
 
