@@ -2794,6 +2794,12 @@ function abreMeuPluggy() {
   bancoTimers.push(setTimeout(renderBancoAjustes, 600e3 + 500));
   renderBancoAjustes();
 }
+// fetch que desiste sozinho: nunca deixa o "Buscando" preso
+function fetchComPrazo(url, opts, ms) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  return fetch(url, { ...opts, signal: ctrl.signal }).finally(() => clearTimeout(t));
+}
 async function pedeAtualizacao(manual) {
   const b = bancoEstado();
   if (!b.ativo || !sync.ativo()) return;
@@ -2804,26 +2810,25 @@ async function pedeAtualizacao(manual) {
   bancoPedindo = true; renderBancoAjustes();
   try {
     const c = sync.config();
-    const r = await fetch(c.url.replace(/\/+$/, '') + '/grana/banco/atualizar', { headers: { 'x-codigo': c.codigo }, cache: 'no-store' });
+    const r = await fetchComPrazo(c.url.replace(/\/+$/, '') + '/grana/banco/atualizar', { headers: { 'x-codigo': c.codigo }, cache: 'no-store' }, 20000);
     const resp = await r.json().catch(() => ({}));
     if (!r.ok) { if (manual) sinal('erro', resp.erro || 'banco: erro ' + r.status); return; }
     const itens = resp.itens || [];
     if (itens.length && itens.every(i => i.meuPluggy || (!i.pedido && i.motivo !== 'espera 1h'))) {
-      b.meuPluggy = true; sync.salvarQuieto(); renderBancoAjustes(); return;
+      b.meuPluggy = true; sync.salvarQuieto(); return;
     }
     b.pedidoEm = Date.now();
     sync.salvarQuieto();
     // a Pluggy leva uns minutos pra trazer do banco: busca de novo depois
     bancoTimers.forEach(clearTimeout);
     bancoTimers = [60, 180, 420].map(s => setTimeout(() => rodaBanco(true), s * 1000));
-    bancoTimers.push(setTimeout(renderBancoAjustes, 8 * 60e3 + 500));
-    renderBancoAjustes();
-    if (manual) sinal('ok', (resp.itens || []).some(i => i.pedido) ? 'Buscando no banco…' : 'Banco já atualizado há pouco');
+    if (manual) sinal('ok', (resp.itens || []).some(i => i.pedido) ? 'Pedido feito, já já aparece' : 'Banco já atualizado há pouco');
   } catch (e) {
     if (manual) sinal('erro', 'sem conexão');
   } finally {
     bancoPedindo = false;
-    setTimeout(() => btn && btn.classList.remove('girando'), 1500);
+    if (btn) btn.classList.remove('girando');
+    renderBancoAjustes();
   }
 }
 
@@ -2838,7 +2843,7 @@ async function rodaBanco(forcar) {
     const q = b.ultimaBusca
       ? 'criadasDesde=' + encodeURIComponent(new Date(b.ultimaBusca - 2 * 864e5).toISOString())
       : 'desde=' + b.desde;
-    const r = await fetch(c.url.replace(/\/+$/, '') + '/grana/banco?' + q, { headers: { 'x-codigo': c.codigo }, cache: 'no-store' });
+    const r = await fetchComPrazo(c.url.replace(/\/+$/, '') + '/grana/banco?' + q, { headers: { 'x-codigo': c.codigo }, cache: 'no-store' }, 45000);
     const resp = await r.json().catch(() => ({}));
     if (!r.ok) { b.erro = resp.erro || ('erro ' + r.status); sync.salvarQuieto(); return; }
 
@@ -2857,13 +2862,15 @@ async function rodaBanco(forcar) {
 
     b.ultimaBusca = resp.em || Date.now();
     const at = (resp.itens || []).map(i => i.atualizadoEm).filter(Boolean).sort().pop();
+    const chegou = mudou || (at && b.bancoEm && at > b.bancoEm);
     if (at) b.bancoEm = at;
+    if (chegou && esperandoMeuPluggy) { esperandoMeuPluggy = 0; bancoTimers.forEach(clearTimeout); bancoTimers = []; }
     const errItem = (resp.itens || []).find(i => i.erro || /LOGIN_ERROR|OUTDATED/.test(i.status));
     b.erro = errItem ? 'conexão do banco: ' + (errItem.erro || errItem.status) : '';
     save();
     if (mudou) { renderAll(); sinal('ok', mudou === 1 ? '1 lançamento do banco' : mudou + ' lançamentos do banco'); }
   } catch (e) {
-    b.erro = 'sem conexão';
+    b.erro = e && e.name === 'AbortError' ? 'o banco demorou demais, tenta de novo' : 'sem conexão';
   } finally {
     bancoRodando = false;
     renderBancoAjustes();
@@ -2887,7 +2894,7 @@ function renderBancoAjustes() {
     return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' + hora;
   };
   const noMeuPluggy = b.meuPluggy && Date.now() < esperandoMeuPluggy;
-  const buscando = noMeuPluggy || bancoRodando || bancoPedindo || (b.pedidoEm && Date.now() - b.pedidoEm < 8 * 60e3 && !(b.bancoEm && new Date(b.bancoEm) > b.pedidoEm));
+  const buscando = noMeuPluggy || bancoRodando || bancoPedindo;
   let txt = '', cor = 'ok';
   if (!sync.ativo()) { txt = 'Sincronia desligada'; cor = 'erro'; }
   else if (b.erro) { txt = b.erro; cor = 'erro'; }
