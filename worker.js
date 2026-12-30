@@ -113,6 +113,9 @@ function nomeDe(t, saida) {
   const outro = saida ? pd.receiver : pd.payer;
   const nome = (t.merchant && (t.merchant.name || t.merchant.businessName)) || (outro && outro.name) || '';
   if (nome) return nome;
+  // cartão do BB: "LOJA (22)  CIDADE (13) BR" em campos fixos, fica só a loja
+  const fixo = String(t.description || '').match(/^(.{22}) .{13} [A-Z]{2}$/);
+  if (fixo && fixo[1].trim()) return fixo[1].trim();
   return String(t.description || t.descriptionRaw || 'Sem descrição')
     .replace(ORIGEM_ENVIADO, '')
     .replace(/^(compra\s+com\s+cart[aã]o|pix\s*-\s*recebido|recebido)\s*[-–:]?\s*/i, '')

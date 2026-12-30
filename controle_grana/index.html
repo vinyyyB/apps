@@ -2493,7 +2493,12 @@ function chaveLoja(nome) {
 }
 
 function nomeBonito(nome) {
-  const s = String(nome || '').trim();
+  // cartão do BB vem como "OUTRO BAR CWB          CURITIBA      BR": fica só a loja
+  // (campos fixos: loja 22, cidade 13, país 2)
+  const bruto = String(nome || '');
+  const fixo = bruto.match(/^(.{22}) .{13} [A-Z]{2}$/);
+  const partes = bruto.trim().split(/\s{2,}/);
+  const s = (fixo ? fixo[1] : partes.length >= 2 && /^[A-Z]{2}$/.test(partes[partes.length - 1]) ? partes[0] : partes.join(' ')).trim();
   if (s !== s.toUpperCase()) return s;
   return s.toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
 }
@@ -2773,7 +2778,7 @@ function juntaSeRepetido(lista, item, campos) {
 const BANCO_PEDIDO = 4 * 3600 * 1000;   // pede busca nova à Pluggy no máx a cada 4h sozinho
 let bancoTimers = [];
 let bancoPedindo = false;
-const MEU_PLUGGY = 'https://meu.pluggy.ai';
+const MEU_PLUGGY = 'https://passport.pluggy.ai';
 let esperandoMeuPluggy = 0;   // até quando fica conferindo depois de mandar pro Meu Pluggy
 async function atualizaBanco() {
   const b = bancoEstado();
@@ -2781,7 +2786,7 @@ async function atualizaBanco() {
   if (b.meuPluggy) { abreMeuPluggy(); return; }
   await pedeAtualizacao(true);
   rodaBanco(true);
-  if (b.meuPluggy && await perguntar('Esse banco é atualizado pelo Meu Pluggy. Abrir o Meu Pluggy pra atualizar?')) abreMeuPluggy();
+  if (b.meuPluggy && await perguntar('Esse banco é atualizado pelo Pluggy Passport. Abrir pra atualizar?')) abreMeuPluggy();
 }
 // Conexão do Meu Pluggy só atualiza lá (sozinha 1x por dia, ou quando você
 // atualiza a conexão no site). O app fica conferindo por 10 min enquanto isso.
@@ -2898,7 +2903,7 @@ function renderBancoAjustes() {
   let txt = '', cor = 'ok';
   if (!sync.ativo()) { txt = 'Sincronia desligada'; cor = 'erro'; }
   else if (b.erro) { txt = b.erro; cor = 'erro'; }
-  else if (buscando) { txt = noMeuPluggy ? 'Esperando o Meu Pluggy…' : 'Buscando no banco…'; cor = 'busca'; }
+  else if (buscando) { txt = noMeuPluggy ? 'Esperando o Pluggy Passport…' : 'Buscando no banco…'; cor = 'busca'; }
   else if (b.bancoEm) txt = 'Banco atualizado ' + quando(b.bancoEm);
   else if (b.ultimaBusca) { txt = 'Conferido ' + quando(b.ultimaBusca); cor = 'velho'; }
   else { txt = 'Ainda não buscou'; cor = 'velho'; }
@@ -2909,7 +2914,7 @@ function renderBancoAjustes() {
   bt.disabled = !!buscando && !noMeuPluggy;
   bt.classList.toggle('girando', !!buscando && !noMeuPluggy);
   bt.querySelector('i').className = 'fa-solid ' + (b.meuPluggy ? 'fa-arrow-up-right-from-square' : 'fa-rotate');
-  bt.querySelector('span').textContent = b.meuPluggy ? 'Atualizar no Meu Pluggy' : (buscando ? 'Buscando…' : 'Atualizar agora');
+  bt.querySelector('span').textContent = b.meuPluggy ? 'Atualizar no Pluggy Passport' : (buscando ? 'Buscando…' : 'Atualizar agora');
 }
 
 async function ligaBanco(on) {
